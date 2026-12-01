@@ -9,13 +9,13 @@
   ],
   "redirects": [
     {
-      "source": "/privacy",
-      "destination": "/option-2/privacy",
+      "source": "/option-2/privacy",
+      "destination": "/privacy",
       "permanent": false
     },
     {
-      "source": "/terms",
-      "destination": "/option-2/terms",
+      "source": "/option-2/terms",
+      "destination": "/terms",
       "permanent": false
     },
     {

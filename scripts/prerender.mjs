@@ -11,7 +11,7 @@ try {
   const phoenixTemplate = await readFile('dist/index.html', 'utf8');
   const legacyTemplate = await readFile('dist/legacy.html', 'utf8');
   const { renderToString } = await import('react-dom/server');
-  const { App: PhoenixApp, designPageForPath, loadDesign } = await server.ssrLoadModule('/prototypes/phoenix/main.jsx');
+  const { App: PhoenixApp, designPageForPath } = await server.ssrLoadModule('/prototypes/phoenix/main.jsx');
   for (const route of [...staticPaths, '/404']) {
     const meta = pageMeta(route);
     const designPage = designPageForPath(route);
@@ -23,8 +23,7 @@ try {
       .replace(/<meta property="og:description" content="[^"]*"\s*\/?\s*>/, `<meta property="og:description" content="${escape(meta.description)}" />`)
       .replace(/<meta property="og:image" content="[^"]*"\s*\/?\s*>/, `<meta property="og:image" content="${escape(pageCoverImage(route))}" />`);
     if (designPage) {
-      const tree = await loadDesign(designPage, route);
-      const body = renderToString(createElement(PhoenixApp, { tree, page: designPage, path: route })).replace(/^(<link [^>]*\/>)+/, '');
+      const body = renderToString(createElement(PhoenixApp, { page: designPage, path: route })).replace(/^(<link [^>]*\/>)+/, '');
       html = html.replace('<div id="root"></div>', () => `<div id="root" data-phoenix-route="${route}">${body}</div>`);
     } else {
       html = html.replace('<div id="root"></div>', `<div id="root" data-prerender-path="${route}">${render(route)}</div>`);

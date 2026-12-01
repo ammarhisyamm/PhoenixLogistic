@@ -55,9 +55,9 @@ function Photo({ src, alt = '', className = '', reveal = true, parallax = 8, eag
   </figure>;
 }
 
-function PageHero({ label, lines, text, image, alt, children, tall }) {
-  return <section className={'page-hero' + (tall ? ' page-hero-tall' : '')} data-hero>
-    <div className="page-hero-media"><img src={image} srcSet={image.startsWith('/assets/') || /@1200\.webp$/.test(image) ? undefined : `${image.replace(/\.webp$/, '@640.webp')} 640w, ${image.replace(/\.webp$/, '@1200.webp')} 1200w, ${image} 2400w`} sizes="(max-width: 767px) 80vw, 100vw" width="2400" height="1600" alt={alt || ''} fetchPriority="high" data-hero-media /></div>
+function PageHero({ label, lines, text, image, alt, children, tall, legal }) {
+  return <section className={'page-hero' + (tall ? ' page-hero-tall' : '') + (legal ? ' page-hero-legal' : '')} data-hero>
+    <div className="page-hero-media"><img src={image} srcSet={image.startsWith('/assets/') || /@1200\.webp$/.test(image) ? undefined : `${image.replace(/\.webp$/, '@640.webp')} 640w, ${image.replace(/\.webp$/, '@1200.webp')} 1200w, ${image} 2400w`} sizes="(max-width: 767px) 80vw, 100vw" width="2400" height="1600" alt={alt || ''} fetchPriority="high" data-hero-media={legal ? undefined : ''} /></div>
     <div className="page-hero-shade" aria-hidden="true" />
     <div className="wrap page-hero-inner">
       {label && <p className="page-hero-label" data-fade>{label}</p>}
@@ -231,8 +231,8 @@ function Footer() {
         
 
         <div className="fcell fcell-legal"><p>© 2026 Phoenix Global Logistics · ABN {company.abn}</p></div>
-        <div className="fcell fcell-legal"><Link to="/privacy">Privacy Policy</Link></div>
-        <div className="fcell fcell-legal"><Link to="/terms">Terms of Carriage</Link></div>
+        <div className="fcell fcell-legal"><a href="/privacy">Privacy Policy</a></div>
+        <div className="fcell fcell-legal"><a href="/terms">Terms of Carriage</a></div>
         <div className="fcell fcell-legal"><button type="button" className="to-top" onClick={() => scrollToEl(document.body, 0)}>Back to top <ArrowUpRight size={14} weight="bold" aria-hidden="true" /></button></div>
       </div>
     </div>
@@ -771,7 +771,7 @@ function Contact() {
             <label className="field field-wide"><span>Dimensions, weight and shipment details*</span><textarea name="details" rows="4" required placeholder="Include dimensions, total weight and any handling requirements." /></label>
           </div>
           <button className="btn btn-primary" type="submit"><BtnText>Prepare quote request</BtnText><Arrow /></button>
-          <p className="fine">We use your details to respond to your enquiry. <Link to="/privacy">Privacy Policy</Link>.</p>
+          <p className="fine">We use your details to respond to your enquiry. <a href="/privacy">Privacy Policy</a>.</p>
           {review && <div className="review" role="status"><p>Your request is ready for <strong>{review.target}</strong>.</p><pre>{review.body}</pre><a className="btn btn-primary" href={'mailto:' + review.target + '?subject=Phoenix%20freight%20quote&body=' + encodeURIComponent(review.body)}><BtnText>Open email draft</BtnText><Arrow /></a></div>}
         </form>
       </div>
@@ -833,7 +833,7 @@ function LegalSection({ id, title, children }) {
 
 function Privacy() {
   return <>
-    <PageHero label="Website privacy" lines={['Your enquiry details.']} text="How information is handled by this website." image="/assets/cover-privacy.webp" alt="Organised document folders and a closed laptop at a depot office" />
+    <PageHero legal label="Website privacy" lines={['Your enquiry details.']} text="How information is handled by this website." image="/assets/cover-privacy.webp" alt="Organised document folders and a closed laptop at a depot office" />
     <LegalContent>
       <LegalSection id="quote-enquiries" title="Quote enquiries">
         <p>The quote form prepares an email on your device. The website does not submit your form details to a server. Your enquiry reaches Phoenix when you send the prepared email using your email provider.</p>
@@ -853,7 +853,7 @@ function Privacy() {
 
 function Terms() {
   return <>
-    <PageHero label="Terms of Carriage & Conditions" lines={['Terms for your shipment.']} text="Request the current Phoenix Global Logistics terms of carriage and service conditions before booking." image="/assets/cover-terms.webp" alt="Freight paperwork and a sealed carton at a dispatch counter" />
+    <PageHero legal label="Terms of Carriage & Conditions" lines={['Terms for your shipment.']} text="Request the current Phoenix Global Logistics terms of carriage and service conditions before booking." image="/assets/cover-terms.webp" alt="Freight paperwork and a sealed carton at a dispatch counter" />
     <LegalContent>
       <LegalSection id="request-terms" title="Request the current terms">
         <p>Contact the relevant operational team for the terms and conditions that apply to your freight service.</p>

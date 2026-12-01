@@ -11,7 +11,7 @@ const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-
 const card = name => `/option2/photos/${name}@1200.webp`;
 
 // Amazon smile mark (Simple Icons, CC0).
-function AmazonMark({ size = 40 }) {
+export function AmazonMark({ size = 40 }) {
   return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="currentColor">
     <path d="M.045 18.02c.072-.116.187-.124.348-.022 3.636 2.11 7.594 3.166 11.87 3.166 2.852 0 5.668-.533 8.447-1.595l.315-.14c.138-.06.234-.1.293-.13.226-.088.39-.046.525.13.12.174.09.336-.12.48-.256.19-.6.41-1.006.654-1.244.743-2.64 1.316-4.185 1.726a17.617 17.617 0 0 1-10.951-.577 17.88 17.88 0 0 1-5.43-3.35c-.1-.074-.151-.15-.151-.22 0-.047.021-.09.051-.13zm6.565-6.218c0-1.005.247-1.863.743-2.577.495-.71 1.17-1.25 2.04-1.615.796-.335 1.756-.575 2.912-.72.39-.046 1.033-.103 1.92-.174v-.37c0-.93-.105-1.558-.3-1.875-.302-.43-.78-.65-1.44-.65h-.182c-.48.046-.896.196-1.246.46-.35.27-.575.63-.675 1.096-.06.3-.206.465-.435.51l-2.52-.315c-.248-.06-.372-.18-.372-.39 0-.046.007-.09.022-.15.247-1.29.855-2.25 1.82-2.88.976-.616 2.1-.975 3.39-1.05h.54c1.65 0 2.957.434 3.888 1.29.135.15.27.3.405.48.12.165.224.314.283.45.075.134.15.33.195.57.06.254.105.42.135.51.03.104.062.3.076.615.01.313.02.493.02.553v5.28c0 .376.06.72.165 1.036.105.313.21.54.315.674l.51.674c.09.136.136.256.136.36 0 .12-.06.226-.18.314-1.2 1.05-1.86 1.62-1.963 1.71-.165.135-.375.15-.627.045a6.517 6.517 0 0 1-.52-.496l-.317-.347a9.072 9.072 0 0 1-.31-.42l-.3-.435c-.81.886-1.603 1.44-2.4 1.665-.494.15-1.093.227-1.83.227-1.11 0-2.04-.343-2.76-1.034-.72-.69-1.08-1.665-1.08-2.94l-.05-.076zm3.753-.438c0 .566.14 1.02.425 1.364.285.34.675.512 1.155.512.045 0 .106-.007.195-.02.09-.016.134-.023.166-.023.614-.16 1.08-.553 1.424-1.178.165-.28.285-.58.36-.91.09-.32.12-.59.135-.8.015-.195.015-.54.015-1.005v-.54c-.84 0-1.484.06-1.92.18-1.275.36-1.92 1.17-1.92 2.43l-.035-.02zm9.162 7.027c.03-.06.075-.11.132-.17.362-.243.714-.41 1.05-.5a8.094 8.094 0 0 1 1.612-.24c.14-.012.28 0 .41.03.65.06 1.05.168 1.172.33.063.09.099.228.099.39v.15c0 .51-.149 1.11-.424 1.8-.278.69-.664 1.248-1.156 1.68-.073.06-.14.09-.197.09-.03 0-.06 0-.09-.012-.09-.044-.107-.12-.064-.24.54-1.26.806-2.143.806-2.64 0-.15-.03-.27-.087-.344-.145-.166-.55-.257-1.224-.257-.243 0-.533.016-.87.046-.363.045-.7.09-1 .135-.09 0-.148-.014-.18-.044-.03-.03-.036-.047-.02-.077 0-.017.006-.03.02-.063v-.06z"/>
   </svg>;
@@ -30,7 +30,10 @@ export function HeroVideo() {
   }, []);
   // H.264 first: hardware-decoded almost everywhere (AV1 falls back to slow software decoding on many laptops).
   return <span className="hero-video" aria-hidden="true">
-    <video ref={video} muted loop playsInline preload="metadata" poster="/option2/media/cine-poster.webp">
+    <video ref={video} muted loop playsInline preload="metadata" poster="/option2/media/cine-poster.webp" onTimeUpdate={({ currentTarget }) => {
+      if (currentTarget.currentTime >= .8) currentTarget.setAttribute('data-cinema-ready', '');
+    }}>
+      <source media="(max-width: 767px) and (orientation: portrait)" src="/option2/media/cine-m.mp4" type="video/mp4" />
       <source src="/option2/media/cine-540.mp4" type="video/mp4" />
     </video>
     <span className="hero-video-shade" />
@@ -79,12 +82,17 @@ function useOffscreenPause(ref) {
 // and China flagged. Pins drop in, the China to Sydney lane draws, and the focused place gets a
 // callout on a thin leader line. Hover or tap a place above the map, or a pin, to focus it.
 const GEO = {
-  China: [121.47, 31.23], Sydney: [151.21, -33.87], Melbourne: [144.96, -37.81], Australia: [134, -24.5],
+  China: [121.47, 31.23], Sydney: [151.21, -33.87], Melbourne: [144.96, -37.81],
+  Brisbane: [153.03, -27.47], Perth: [115.86, -31.95], Adelaide: [138.60, -34.93],
+  Australia: [134, -24.5],
 };
 const PIN_INFO = {
   China: ['China', 'Air and sea freight partners', 'Shanghai, Ningbo and Shenzhen lanes'],
   Sydney: ['Sydney', 'Head depot · Wetherill Park, NSW', 'Receiving, storage, linehaul'],
   Melbourne: ['Melbourne', 'Warehouse · Truganina, VIC', 'Storage and metro delivery'],
+  Brisbane: ['Brisbane'],
+  Perth: ['Perth'],
+  Adelaide: ['Adelaide'],
   Australia: ['Australia-wide', 'Metro, interstate and linehaul', 'NSW, VIC, QLD, SA, WA, NT'],
 };
 let dotData;
@@ -93,7 +101,7 @@ const loadDots = () => dotData ??= fetch('/option2/media/dotmap.json').then(r =>
 // (perspective from the bottom centre), and pins and callouts are placed with the same maths so
 // they stand upright on top of it.
 const TILT = 38 * Math.PI / 180, PERSP = 1.3, BLEED = 1.2;
-function DotMap({ focus, setFocus }) {
+function DotMap({ focus, selected, onPreview, onSelect }) {
   const [map, setMap] = useState(null);
   useEffect(() => { let live = true; loadDots().then(d => live && setMap(d)).catch(() => {}); return () => { live = false; }; }, []);
   if (!map) return <div className="fb-dm-wrap" aria-hidden="true" />;
@@ -105,12 +113,16 @@ function DotMap({ focus, setFocus }) {
   const proj = ([x, y]) => { const d = H - y, s = P / (P + d * Math.sin(TILT)); return [W / 2 + (x - W / 2) * s, Hvis - d * Math.cos(TILT) * s]; };
   const tone = flag => flag === 1 ? (focus && focus !== 'China' ? 'is-hot' : 'is-warm') : flag === 2 ? (focus === 'China' ? 'is-hot' : 'is-warm') : '';
   const groups = { '': [], 'is-warm': [], 'is-hot': [] };
-  map.dots.forEach(([x, y, f]) => groups[tone(f)].push(`M${x * G + G / 2} ${y * G + G / 2 - top}h0`));
+  map.dots.forEach(([x, y, flag]) => {
+    const row = y * G + G / 2 - top;
+    if (row >= G / 2 && row <= H - G / 2) groups[tone(flag)].push(`M${x * G + G / 2} ${row}h0`);
+  });
   const [cx, cy] = at(GEO.China), [sx, sy] = at(GEO.Sydney), [mx, my] = at(GEO.Melbourne);
-  const pins = ['China', 'Sydney', 'Melbourne'];
-  const callout = focus && proj(at(GEO[focus]));
-  const lead = focus === 'China' ? 40 : 64;
-  const flip = callout && callout[0] > W / 2 + Ww * .12;
+  const pins = ['China', 'Perth', 'Adelaide', 'Brisbane', 'Sydney', 'Melbourne'];
+  const pinAnchor = name => {
+    const [x, y] = proj(at(GEO[name]));
+    return { '--pin-x': `${(x - off) / Ww * 100}%`, '--pin-y': `${(y - (PIN_INFO[name].length === 1 ? 13 : 21)) / Hvis * 100}%` };
+  };
   return <div className="fb-dm-wrap" style={{ aspectRatio: `${Ww} / ${Hvis}` }}>
     <div className="fb-dm-dome" aria-hidden="true" />
     <div className="fb-dm">
@@ -118,35 +130,44 @@ function DotMap({ focus, setFocus }) {
         <g className="fb-dm-dots">
           {Object.entries(groups).map(([cls, d]) => <path key={cls || 'base'} className={'fb-dm-land ' + cls} d={d.join('')} />)}
         </g>
-        <path className="fb-dm-lane" d={`M${cx} ${cy} Q${(cx + sx) / 2 + 120} ${(cy + sy) / 2 - 40} ${sx} ${sy}`} pathLength="1" />
-        <path className="fb-dm-lane is-road" d={`M${mx} ${my} Q${(mx + sx) / 2} ${(my + sy) / 2 + 20} ${sx} ${sy}`} pathLength="1" />
+        <path className={'fb-dm-lane' + (focus === 'China' ? ' is-highlighted' : '')} d={`M${cx} ${cy} Q${(cx + sx) / 2 + 120} ${(cy + sy) / 2 - 40} ${sx} ${sy}`} pathLength="1" />
+        <path className={'fb-dm-lane is-road' + (focus && focus !== 'China' ? ' is-highlighted' : '')} d={`M${mx} ${my} Q${(mx + sx) / 2} ${(my + sy) / 2 + 20} ${sx} ${sy}`} pathLength="1" />
       </svg>
     </div>
     <svg className="fb-dm-top" viewBox={`${off} 0 ${Ww} ${Hvis}`} aria-hidden="true">
       {pins.map((name, i) => {
         const [x, y] = proj(at(GEO[name]));
-        return <g key={name} className={'fb-dm-pin' + (focus === name || (focus === 'Australia' && name !== 'China') ? ' is-on' : '')} style={{ '--i': i }} transform={`translate(${x} ${y})`}
-          onMouseEnter={() => setFocus(name)} onMouseLeave={() => setFocus(null)} onClick={() => setFocus(f => f === name ? null : name)}>
+        return <g key={name} className={'fb-dm-pin' + (focus === name ? ' is-on' : '') + (PIN_INFO[name].length === 1 ? ' is-city' : '')} style={{ '--i': i }} transform={`translate(${x} ${y})`}
+          >
           <ellipse className="fb-dm-shadow" cx="0" cy="0" rx="10" ry="3.5" />
           <circle className="fb-dm-ring" cx="0" cy="0" r="10" />
           <g className="fb-dm-drop"><path d="M0 0C-3-9-14-15-14-27a14 14 0 0 1 28 0C14-15 3-9 0 0Z" /><circle cx="0" cy="-27" r="5.5" /></g>
         </g>;
       })}
-      {callout && <g className="fb-dm-callout" key={focus} transform={`translate(${callout[0]} ${callout[1] - 44})`}>
-        <line x1="0" y1="0" x2="0" y2={-lead} />
-        <circle cx="0" cy={-lead} r="3.5" />
-        <foreignObject x={flip ? -196 : 8} y={-lead - 56} width="188" height="76">
-          <div className={'fb-dm-card' + (flip ? ' is-left' : '')}>
-            <b>{PIN_INFO[focus][0]}</b><span>{PIN_INFO[focus][1]}</span><small>{PIN_INFO[focus][2]}</small>
-          </div>
-        </foreignObject>
-      </g>}
     </svg>
+    {pins.map(name => <button key={name} className="pf-globe-pin" type="button" aria-label={name + ' map pin'} aria-pressed={selected === name}
+        style={pinAnchor(name)}
+        onPointerEnter={event => event.pointerType === 'mouse' && onPreview(name)}
+        onPointerLeave={() => onPreview(null)}
+        onFocus={event => event.currentTarget.matches(':focus-visible') && onPreview(name)}
+        onBlur={() => onPreview(null)}
+        onClick={() => onSelect(name)} />)}
+    {focus && <aside className="pf-globe-info" role="status" key={focus} style={pinAnchor(focus)}>
+      <strong>{PIN_INFO[focus][0]}</strong>
+      {PIN_INFO[focus][1] && <span>{PIN_INFO[focus][1]}</span>}
+      {PIN_INFO[focus][2] && <small>{PIN_INFO[focus][2]}</small>}
+    </aside>}
   </div>;
 }
 
-function NetworkMap() {
-  const [focus, setFocus] = useState(null);
+export function NetworkMap() {
+  const [selected, setSelected] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const focus = preview ?? selected;
+  const select = name => {
+    setPreview(null);
+    setSelected(current => current === name ? null : name);
+  };
   const root = useRef(null);
   const [drawn, setDrawn] = useState(false);
   useEffect(() => {
@@ -163,15 +184,22 @@ function NetworkMap() {
     </div>
     <ul className="fb-gp-places" aria-label="Where we operate">
       {PLACES.map(place => <li key={place.id}>
-        <button type="button" className={focus === place.id ? 'is-on' : ''} aria-pressed={focus === place.id}
-          onMouseEnter={() => setFocus(place.id)} onMouseLeave={() => setFocus(null)}
-          onFocus={() => setFocus(place.id)} onBlur={() => setFocus(null)}
-          onClick={() => setFocus(f => f === place.id ? null : place.id)}>
+        <button type="button" className={focus === place.id ? 'is-on' : ''} aria-pressed={selected === place.id}
+          onPointerEnter={event => event.pointerType === 'mouse' && setPreview(place.id)} onPointerLeave={() => setPreview(null)}
+          onFocus={event => event.currentTarget.matches(':focus-visible') && setPreview(place.id)} onBlur={() => setPreview(null)}
+          onClick={() => select(place.id)}>
           <b>{place.title}</b><i aria-hidden="true" /><span>{place.text}</span>
         </button>
       </li>)}
     </ul>
-    <div className="fb-gp-globe"><DotMap focus={focus} setFocus={setFocus} /></div>
+    <div className="fb-gp-globe">
+      <DotMap focus={focus} selected={selected} onPreview={setPreview} onSelect={select} />
+    </div>
+    <ul className="pf-globe-cities" aria-label="Select a map location">
+      {Object.keys(PIN_INFO).map(name => <li key={name}>
+        <button type="button" aria-pressed={selected === name} onClick={() => select(name)}>{PIN_INFO[name][0]}</button>
+      </li>)}
+    </ul>
   </div>;
 }
 

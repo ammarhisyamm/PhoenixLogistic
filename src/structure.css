@@ -102,11 +102,15 @@ h1,h2 { text-transform:none; }
 .pgl-footer-grid > div { min-width:0; }
 .pgl-footer h3 { font:600 18px/1.4 var(--font-display); margin-bottom:24px; }
 .pgl-footer-grid a:not(.pgl-wechat-link) { display:block; font-size:12px; line-height:1.75; margin-bottom:12px; overflow-wrap:anywhere; }
+.pgl-footer-contact > a:not(.pgl-wechat-link) { font-size:13px; text-decoration:underline; text-underline-offset:3px; }
+.pgl-footer-contact h4 { margin:24px 0 8px; font:600 14px/1.4 var(--font-display); }
+.pgl-footer-contact > p { margin-top:0; line-height:1.7; }
 .pgl-footer a:hover { color:var(--red-300); }
 .pgl-footer p { color:#cfc6c4; font-size:12px; margin-top:16px; }
 .pgl-footer-company > p { max-width:220px; }
 .pgl-wechat-link { display:flex; gap:16px; align-items:center; margin-top:20px; font-size:12px; }
 .pgl-wechat-link img { flex-shrink:0; }
+.pgl-wechat-link img { width:96px; height:96px; border-radius:10px; }
 .pgl-legal { border-top:1px solid #ffffff28; padding-top:24px; margin-top:48px; display:flex; align-items:center; justify-content:space-between; gap:24px; font-size:11px; }
 .pgl-legal p { margin:0; }
 .pgl-legal > div { display:flex; gap:24px; }

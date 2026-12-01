@@ -1,49 +1,45 @@
-import { useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import '@fontsource-variable/geist';
-import { Design } from './design';
 import { phoenixPaths } from './routes.mjs';
-import { photos } from '../option2/photos';
-import { applyServiceTemplate, serviceForPath } from './service-template';
-import { applyFeedback } from './feedback';
 import './style.css';
 import './motion.css';
 import './polish.css';
 import './experience.css';
 import './mobile.css';
 import './feedback.css';
+import { FigmaPages, figmaRoute } from './figma-pages';
 
-const pages = import.meta.glob('./data/{home,services,tracking,contact,about,why}.json', { import: 'default' });
 export function designPageForPath(path) {
-  if (serviceForPath(path)) return 'services';
+  const route = figmaRoute(path);
+  if (route) return route.page;
   return Object.keys(phoenixPaths).find(key => phoenixPaths[key] === path);
 }
 
-export async function loadDesign(page, path) {
-  return applyFeedback(await loadBaseDesign(page, path), page);
-}
-
-async function loadBaseDesign(page, path) {
-  const tree = await pages['./data/' + page + '.json']();
-  if (page === 'services') return applyServiceTemplate(tree, serviceForPath(path ?? phoenixPaths.services));
-  if (page !== 'why') return tree;
-  return {
-    ...tree,
-    children: tree.children.map(section => section.name === 'Banner'
-      ? { ...section, photoUrl: photos.why, responsivePhoto: true }
-      : section),
-  };
-}
-
-export function App({ tree, page, path }) {
+export function App({ page, path }) {
   useLayoutEffect(() => {
     if (!location.hash || performance.getEntriesByType('navigation')[0]?.type === 'back_forward') return;
     document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
   }, []);
 
-  return <div className="prototype-shell">
-    <Design tree={tree} page={page} path={path} />
-  </div>;
+  useEffect(() => {
+    const html = document.documentElement;
+    let scrolled;
+    function updateGlass() {
+      const next = scrollY > 32;
+      if (next === scrolled) return;
+      scrolled = next;
+      html.toggleAttribute('data-pf-scrolled', next);
+    }
+    updateGlass();
+    addEventListener('scroll', updateGlass, { passive: true });
+    return () => {
+      removeEventListener('scroll', updateGlass);
+      html.removeAttribute('data-pf-scrolled');
+    };
+  }, []);
+
+  return <FigmaPages route={figmaRoute(path) || figmaRoute(phoenixPaths[page] || '/404')} />;
 }
 
 if (typeof document !== 'undefined') {
@@ -52,7 +48,7 @@ if (typeof document !== 'undefined') {
   const legacyPage = path === '/' && url.searchParams.get('page');
   const page = Object.hasOwn(phoenixPaths, legacyPage)
     ? legacyPage
-    : designPageForPath(path) || 'home';
+    : designPageForPath(path) || 'not-found';
 
   if (url.searchParams.has('page') || url.searchParams.has('compare')) {
     url.pathname = legacyPage ? phoenixPaths[page] : path;
@@ -60,19 +56,15 @@ if (typeof document !== 'undefined') {
     history.replaceState(null, '', url);
   }
   const container = document.getElementById('root');
+  const prerenderedPath = container.dataset.phoenixRoute;
+  const renderPath = prerenderedPath === '/404' ? prerenderedPath : legacyPage ? phoenixPaths[page] : path;
+  const app = <App page={page} path={renderPath} />;
   let root;
-  let active = true;
-  loadDesign(page, legacyPage ? undefined : path).then(tree => {
-    if (!active) return;
-    const app = <App tree={tree} page={page} path={path} />;
-    if (container.dataset.phoenixRoute === path) {
-      root = hydrateRoot(container, app);
-    } else {
-      root = createRoot(container);
-      root.render(app);
-    }
-  }).catch(() => {
-    if (active && !container.hasChildNodes()) createRoot(container).render(<p role="alert">The page could not load. <a href={location.href}>Try again</a></p>);
-  });
-  if (import.meta.hot) import.meta.hot.dispose(() => { active = false; root?.unmount(); });
+  if (prerenderedPath === renderPath) {
+    root = hydrateRoot(container, app);
+  } else {
+    root = createRoot(container);
+    root.render(app);
+  }
+  if (import.meta.hot) import.meta.hot.dispose(() => root.unmount());
 }
