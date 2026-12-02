@@ -103,15 +103,27 @@ function revealOnScroll(site, ease, counts) {
     // Blocks already on screen, and the block an anchor link points at, are never hidden.
     if (unit.trigger.getBoundingClientRect().top < innerHeight || (anchor && unit.trigger.contains(anchor))) continue;
     unit.photos = unit.targets.flatMap(target => Array.from(target.querySelectorAll('.pf-what-photo')));
+    // Small graphics inside a block: bars grow, year segments fill, rings draw, journey arrows extend.
+    const grow = kind => unit.targets.flatMap(target => Array.from(target.querySelectorAll(`[data-grow="${kind}"]`)));
+    unit.grow = { bar: grow('bar'), segment: grow('segment'), ring: grow('ring'), arrow: grow('arrow') };
     unit.counts = Array.from(unit.trigger.querySelectorAll('[data-count]'));
     unit.map = unit.trigger.matches('[data-map-sequence]') ? mapSequence(unit.trigger, ease) : null;
     unit.counts.forEach(holdWidth);
     gsap.set(unit.targets, { opacity: 0, y: (index, target) => distance(target) });
     if (unit.photos.length) gsap.set(unit.photos, { scale: 1.08 });
+    const { bar, segment, ring, arrow } = unit.grow;
+    if (bar.length) gsap.set(bar, { scaleY: 0, transformOrigin: '50% 100%' });
+    if (segment.length) gsap.set(segment, { opacity: 0 });
+    if (ring.length) gsap.set(ring, { strokeDashoffset: 100 });
+    if (arrow.length) gsap.set(arrow, { scaleX: 0, transformOrigin: '0 50%' });
     pending.add(unit);
   }
 
-  const clear = unit => gsap.set([...unit.targets, ...unit.photos], { clearProps: 'opacity,transform' });
+  const clear = unit => {
+    gsap.set([...unit.targets, ...unit.photos], { clearProps: 'opacity,transform' });
+    const graphics = Object.values(unit.grow || {}).flat();
+    if (graphics.length) gsap.set(graphics, { clearProps: 'opacity,transform,strokeDashoffset' });
+  };
   function show(unit, animate) {
     pending.delete(unit);
     if (!animate) {
@@ -122,6 +134,11 @@ function revealOnScroll(site, ease, counts) {
     unit.timeline = gsap.timeline({ onComplete: () => clear(unit) })
       .to(unit.targets, { opacity: 1, y: 0, duration: .85, ease, stagger: unit.stagger }, 0);
     if (unit.photos.length) unit.timeline.to(unit.photos, { scale: 1, duration: 1.3, ease, stagger: unit.stagger }, 0);
+    const { bar, segment, ring, arrow } = unit.grow;
+    if (bar.length) unit.timeline.to(bar, { scaleY: 1, duration: .7, ease, stagger: .04 }, .25);
+    if (segment.length) unit.timeline.to(segment, { opacity: 1, duration: .3, ease: 'none', stagger: .035 }, .4);
+    if (ring.length) unit.timeline.to(ring, { strokeDashoffset: (index, target) => Number(target.dataset.final), duration: 1.2, ease }, .3);
+    if (arrow.length) unit.timeline.to(arrow, { scaleX: 1, duration: .45, ease, stagger: .22 }, .35);
     unit.counts.forEach(target => countUp(target, counts));
     unit.map?.play();
   }

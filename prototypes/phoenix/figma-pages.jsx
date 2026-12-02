@@ -408,9 +408,11 @@ function HomeHero({ base }) {
       <QuickQuote base={base} />
     </div>
     <nav className="pf-hh-rail" aria-label="Our services">
-      <ul>{railChips.map(([label, icon, slug]) => <li key={label}>
-        <a href={base + '/services/' + slug}><LineIcon name={icon} /><span>{label}</span></a>
-      </li>)}</ul>
+      <div className="pf-hh-marquee">{[0, 1].map(copy => <ul key={copy} aria-hidden={copy ? true : undefined}>
+        {railChips.map(([label, icon, slug]) => <li key={label}>
+          <a href={base + '/services/' + slug} tabIndex={copy ? -1 : undefined}><LineIcon name={icon} /><span>{label}</span></a>
+        </li>)}
+      </ul>)}</div>
     </nav>
   </section>;
 }
@@ -450,34 +452,62 @@ const homeJourney = [
   ['Delivered', 'Signed proof of delivery'],
 ];
 
-function HomeBento({ base }) {
-  return <section className="pf-section pf-bento-section" aria-labelledby="pf-bento-title">
+// Ascending bars and year segments for the about stats (decoration; the figures are in the text).
+const mix = (from, to, t) => '#' + [0, 2, 4].map(i => Math.round(parseInt(from.slice(i + 1, i + 3), 16) * (1 - t) + parseInt(to.slice(i + 1, i + 3), 16) * t).toString(16).padStart(2, '0')).join('');
+const containerBars = Array.from({ length: 12 }, (_, i) => ({ height: 34 + i * 6, color: mix('#f6b8bd', '#e31b24', i / 11) }));
+const experienceYears = Array.from({ length: 21 }, (_, i) => i >= 16);
+
+function HomeAbout({ base }) {
+  return <section className="pf-section pf-about2" aria-labelledby="pf-about-title">
     <div className="pf-wrap">
       <div className="pf-split-heading" data-reveal-head>
-        <div><HomeLabel>One team. Every step.</HomeLabel><h2 id="pf-bento-title" data-reveal="heading">From origin to your door.</h2></div>
-        <p data-reveal="copy">Australian family-owned logistics, linking international arrivals with warehousing, road freight and final delivery from our Sydney and Melbourne depots.</p>
+        <div><HomeLabel>About Phoenix</HomeLabel><h2 id="pf-about-title" data-reveal="heading">From depot to door.</h2></div>
+        <p data-reveal="copy">Australian family-owned logistics, linking international arrivals with warehousing, road freight and final delivery.</p>
       </div>
-      <div className="pf-bento" data-reveal-cards>
-        <figure className="pf-bento-tile is-photo is-truck">
-          <Photo src={prototypeImage('service-banners/road-freight-and-transport.webp')} alt="Phoenix truck at the dispatch door" />
-          <figcaption><strong>Australian-owned. Connected globally.</strong><span>Our own fleet and contracted operators for metro, interstate and linehaul freight.</span>
-            <a className="pf-text-link is-light" href={base + '/about'}><span>About Phoenix</span> <ArrowRight size={15} aria-hidden="true" /></a></figcaption>
-        </figure>
-        <div className="pf-bento-tile is-red"><Count value={1200} suffix="+" /><p>containers handled a year</p></div>
-        <div className="pf-bento-tile is-light is-cartons"><Count value={960} suffix="k+" /><p>cartons handled annually</p></div>
-        <div className="pf-bento-tile is-dark is-track">
-          <div className="pf-bento-track-head"><span className="pf-live-dot">Shipment tracking</span><a href={base + '/tracking'}>Track a shipment <ArrowUpRight size={14} aria-hidden="true" /></a></div>
-          <strong>Every handover, scanned.</strong>
-          <ol>{homeJourney.map(([title, detail], index) => <li key={title} data-state={index < 2 ? 'done' : index === 2 ? 'current' : 'next'}>
-            <span aria-hidden="true">{index < 2 ? <Check size={12} weight="bold" /> : '0' + (index + 1)}</span><div><b>{title}</b><small>{detail}</small></div>
-          </li>)}</ol>
+      <div className="pf-about2-feature" data-reveal>
+        <div>
+          <h3>Australian-owned.<br />Connected globally.</h3>
+          <p>Our Sydney and Melbourne depots connect international freight with Australian warehousing and road transport.</p>
+          <Action href={base + '/about'} tone="white">About us <ArrowRight size={16} aria-hidden="true" /></Action>
         </div>
-        <div className="pf-bento-tile is-light is-years"><Count value={21} suffix="+" /><p>years of cargo and logistics experience</p></div>
-        <figure className="pf-bento-tile is-photo is-depot">
-          <Photo src={designImage('about-values')} alt="Phoenix depot at Wetherill Park, Sydney" />
-          <figcaption><strong>Two depots</strong><span>Wetherill Park, Sydney · Truganina, Melbourne</span></figcaption>
-        </figure>
+        <Photo src={prototypeImage('service-banners/road-freight-and-transport.webp')} alt="Phoenix truck at the Wetherill Park depot" />
       </div>
+      <ul className="pf-about2-stats" data-reveal-cards>
+        <li>
+          <span className="pf-about2-label">Containers per year</span>
+          <Count value={1200} suffix="+" />
+          <div className="pf-about2-bars" aria-hidden="true">{containerBars.map(({ height, color }, i) =>
+            <span key={i} data-grow="bar" style={{ height: height + '%', background: color }} />)}</div>
+        </li>
+        <li>
+          <div className="pf-about2-ring" aria-hidden="true">
+            <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" pathLength="100" />
+              <circle className="is-value" cx="22" cy="22" r="18" pathLength="100" strokeDasharray="100" strokeDashoffset="22" data-grow="ring" data-final="22" /></svg>
+            <b>80k</b>
+          </div>
+          <span className="pf-about2-label">Cartons per year</span>
+          <Count value={960} suffix="k+" />
+          <small>≈ 80k cartons a month</small>
+        </li>
+        <li>
+          <span className="pf-about2-label">Years of experience</span>
+          <Count value={21} suffix="+" />
+          <div className="pf-about2-years" aria-hidden="true">{experienceYears.map((recent, i) => <span key={i} data-grow="segment" className={recent ? 'is-recent' : undefined} />)}</div>
+          <small>Phoenix Global Logistics since 2021</small>
+        </li>
+        <li className="is-amazon">
+          <span className="pf-about2-amazon"><AmazonMark size={26} /></span>
+          <strong>Amazon Partner Carrier</strong>
+          <span className="pf-about2-chips"><span>NSW</span><span>QLD</span><span>VIC</span></span>
+        </li>
+      </ul>
+      <ol className="pf-about2-journey" data-reveal-cards>
+        {homeJourney.map(([title, detail], index) => <li key={title}>
+          <span className="pf-about2-step" aria-hidden="true">0{index + 1}</span>
+          <div><strong>{title}</strong><p>{detail}</p></div>
+          {index < homeJourney.length - 1 && <span className="pf-about2-arrow" data-grow="arrow" aria-hidden="true" />}
+        </li>)}
+      </ol>
     </div>
   </section>;
 }
@@ -560,7 +590,6 @@ const networkCities = [
 const cityStage = type => type === 'Origin port' ? 'origin' : type === 'Phoenix depot' ? 'depot' : 'city';
 
 function HomeNetwork() {
-  const [paused, setPaused] = useState(false);
   const map = useRef(null);
 
   useEffect(() => {
@@ -592,18 +621,15 @@ function HomeNetwork() {
         </ol>
         <p className="pf-home-network-note">Transit times vary by route and service. Your quote confirms timing.</p>
       </div>
-      <figure className="pf-home-map" ref={map} data-in-view="false" data-paused={paused} data-map-sequence data-reveal>
+      <figure className="pf-home-map" ref={map} data-in-view="false" data-map-sequence data-reveal>
         <figcaption>
           <ul aria-label="Map legend">
             {[['sea', 'Sea freight'], ['air', 'Air freight'], ['depot', 'Phoenix depots'], ['city', 'Ports and cities']].map(([id, label]) =>
               <li className="pf-home-network-key" data-kind={id} key={id}>{label}</li>)}
           </ul>
-          <button className="pf-home-map-play" type="button" onClick={() => setPaused(value => !value)} aria-label={paused ? 'Play route animation' : 'Pause route animation'}>
-            {paused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
-          </button>
         </figcaption>
         <div className="pf-home-map-art" id="home-network-routes">
-          <Photo src={prototypeImage('figma-sync/home-network.svg')} width="690" height="1040" />
+          <Photo src={prototypeImage('figma-sync/home-network-open.svg')} width="690" height="1040" />
           <svg viewBox="0 0 690 1040" aria-hidden="true">
             <g className="pf-home-map-road" data-muted="false">
               {networkRoutes.road.map(path => <path d={path} key={path} data-draw />)}
@@ -735,7 +761,7 @@ function Home({ base }) {
   return <>
     <HomeHero base={base} />
     <TrustBar />
-    <HomeBento base={base} />
+    <HomeAbout base={base} />
     <HomeServices base={base} />
     <FbaBand base={base} />
     <HomeNetwork />
