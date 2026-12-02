@@ -543,25 +543,61 @@ function HomeServices({ base }) {
   </section>;
 }
 
+const barcode = [3, 1, 2, 1, 1, 3, 1, 2, 2, 1, 3, 1, 1, 2, 1, 3, 2, 1, 1, 2, 3, 1, 2, 1, 1, 3];
+const fbaFlow = [
+  ['container', 'Unload', 'Container unloading and carton sorting'],
+  ['document', 'Label', 'FNSKU barcoding and quality checks'],
+  ['parcel', 'Palletise', 'FBA palletising and inbound documentation'],
+  ['truck', 'Deliver to FC', 'Delivery slot booking and FC delivery'],
+];
 function FbaBand({ base }) {
   const fba = services[0];
   return <section className="pf-fba" aria-labelledby="pf-fba-title">
-    <div className="pf-wrap pf-fba-grid">
-      <div data-reveal-head>
-        <span className="pf-fba-kicker"><AmazonMark size={18} /> Amazon FBA inbound &amp; prep</span>
-        <h2 id="pf-fba-title" data-reveal="heading">Container to fulfilment centre. Done right.</h2>
-        <p data-reveal="copy">{fba.intro}</p>
-        <div className="pf-actions" data-reveal="copy">
-          <Action href={servicePath(base, fba)} tone="white">Amazon FBA prep <ArrowRight size={15} aria-hidden="true" /></Action>
-          <Action href="#quote" tone="ghost" onClick={event => { if (scrollToSection('quote')) event.preventDefault(); }}>Request a quote</Action>
+    <div className="pf-wrap">
+      <div className="pf-fba-grid">
+        <div data-reveal-head>
+          <span className="pf-fba-kicker"><AmazonMark size={18} /> Amazon FBA inbound &amp; prep</span>
+          <h2 id="pf-fba-title" data-reveal="heading">Container to fulfilment centre. Done right.</h2>
+          <p data-reveal="copy">{fba.intro}</p>
+          <div className="pf-actions" data-reveal="copy">
+            <Action href={servicePath(base, fba)} tone="white">Amazon FBA prep <ArrowRight size={15} aria-hidden="true" /></Action>
+            <Action href="#quote" tone="ghost" onClick={event => { if (scrollToSection('quote')) event.preventDefault(); }}>Request a quote</Action>
+          </div>
         </div>
+        <ul className="pf-fba-points" data-reveal-cards>
+          <li>
+            <div className="pf-fba-graphic pf-fba-containers" aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <span key={i} data-grow="bar" style={{ height: 28 + i * 8 + '%' }} />)}</div>
+            <strong className="pf-fba-number">~<Count value={50} suffix="" /></strong>
+            <span>containers a month for Amazon-related operations</span>
+          </li>
+          <li>
+            <div className="pf-fba-graphic pf-fba-ring" aria-hidden="true">
+              <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" pathLength="100" />
+                <circle className="is-value" cx="22" cy="22" r="18" pathLength="100" strokeDasharray="100" strokeDashoffset="30" data-grow="ring" data-final="30" /></svg>
+              <b>55k</b>
+            </div>
+            <strong className="pf-fba-number"><Count value={55000} suffix="" /></strong>
+            <span>cartons processed monthly</span>
+          </li>
+          <li>
+            <div className="pf-fba-graphic pf-fba-states">{['NSW', 'VIC', 'QLD'].map(state => <span key={state} data-grow="segment"><Check size={12} weight="bold" aria-hidden="true" />{state}</span>)}</div>
+            <strong className="pf-fba-number is-text">Approved carrier</strong>
+            <span>Small-parcel deliveries into Amazon fulfilment centres</span>
+          </li>
+          <li>
+            <div className="pf-fba-graphic pf-fba-barcode" aria-hidden="true">{barcode.map((width, i) => <span key={i} data-grow="segment" style={{ flexGrow: width }} />)}</div>
+            <strong className="pf-fba-number is-text">FNSKU</strong>
+            <span>Labelling, palletising and delivery-slot booking</span>
+          </li>
+        </ul>
       </div>
-      <ul className="pf-fba-points" data-reveal-cards>
-        <li><strong>~50</strong><span>containers a month for Amazon-related operations</span></li>
-        <li><strong>55,000</strong><span>cartons processed monthly</span></li>
-        <li><strong>NSW · VIC · QLD</strong><span>Approved carrier for small-parcel fulfilment-centre deliveries</span></li>
-        <li><strong>FNSKU</strong><span>Labelling, palletising and delivery-slot booking</span></li>
-      </ul>
+      <ol className="pf-fba-flow" data-reveal-cards aria-label="How FBA inbound works">
+        {fbaFlow.map(([icon, title, text], index) => <li key={title}>
+          <span className="pf-fba-flow-icon"><LineIcon name={icon} size={22} /></span>
+          <div><strong><small>0{index + 1}</small> {title}</strong><p>{text}</p></div>
+          {index < fbaFlow.length - 1 && <span className="pf-about2-arrow is-light" data-grow="arrow" aria-hidden="true" />}
+        </li>)}
+      </ol>
     </div>
   </section>;
 }
@@ -575,6 +611,12 @@ const networkSteps = [
 ];
 
 const networkLanes = [['sea', 'Sea freight'], ['air', 'Air freight']];
+const networkFacts = [
+  ['sea', 'Sea freight', '12–18 days', 'FCL and LCL, indicative'],
+  ['air', 'Air freight', '1–3 days', 'Time-critical cargo, indicative'],
+  ['depot', 'Customs clearance', 'In-house', 'Entries, duties and paperwork'],
+  ['dark', 'Delivery network', '6 states', 'NSW, VIC, QLD, SA, WA, NT'],
+];
 
 const networkCities = [
   ['Shanghai', 'Origin port', 188.8, 42.1, 205, 55],
@@ -613,6 +655,13 @@ function HomeNetwork() {
           <h2 id="home-network-title" data-reveal="heading">China to your door.</h2>
           <p data-reveal="copy">Our partners in China handle pickup and consolidation. From customs coordination to final delivery, our team keeps your freight moving through our Australian network.</p>
         </div>
+        <ul className="pf-home-network-facts" data-reveal-cards>
+          {networkFacts.map(([kind, label, value, note]) => <li key={label}>
+            <span className="pf-home-network-key" data-kind={kind}>{label}</span>
+            <strong>{value}</strong>
+            <span>{note}</span>
+          </li>)}
+        </ul>
         <ol className="pf-home-network-steps" data-reveal-cards>
           {networkSteps.map(([title, stage, description], index) => <li key={title}>
             <span className="pf-step-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
@@ -732,27 +781,27 @@ function HomeFaq() {
   </section>;
 }
 
-const quoteContacts = [
-  [EnvelopeSimple, 'Transport, warehousing & FBA', <a href={'mailto:' + transportEmail}>{transportEmail}</a>],
-  [EnvelopeSimple, 'International freight & customs', <a href={'mailto:' + importEmail}>{importEmail}</a>],
-  [Clock, 'Hours', <>Office {company.officeHours} · Warehouse {company.warehouseHours}</>],
-  [MapPin, 'Depots', <>Wetherill Park NSW · Truganina VIC</>],
-];
 function HomeQuote() {
   return <section className="pf-section pf-home-quote" aria-labelledby="pf-quote-title">
-    <div className="pf-wrap pf-home-quote-grid">
-      <div className="pf-home-quote-aside">
-        <div data-reveal-head>
-          <HomeLabel>Get a quote</HomeLabel>
-          <h2 id="pf-quote-title" data-reveal="heading">Let’s move something.</h2>
-          <p data-reveal="copy">Tell us what you’re moving and where it needs to go. Our team will follow up with the next steps.</p>
+    <div className="pf-wrap">
+      <div className="pf-quote-split" data-reveal>
+        <div className="pf-quote-intro">
+          <Photo className="pf-cover" src={designImage('why-hero')} alt="" />
+          <div data-reveal-head>
+            <h2 id="pf-quote-title" data-reveal="heading">Let’s plan your next shipment.</h2>
+            <p data-reveal="copy">Tell us what you’re moving and where it needs to go. Our team will follow up with the next steps.</p>
+          </div>
+          <div className="pf-quote-contact">
+            <div>
+              <strong>Email operations</strong>
+              <a href={'mailto:' + transportEmail}>{transportEmail}</a>
+              <p>Office hours <span>{company.officeHours}</span></p>
+            </div>
+            <figure><Photo src={qr} alt="Phoenix WeChat QR code" width="72" height="72" /><figcaption>WeChat</figcaption></figure>
+          </div>
         </div>
-        <ul className="pf-quote-contacts" data-reveal-cards>
-          {quoteContacts.map(([Icon, label, value]) => <li key={label}><Icon size={20} aria-hidden="true" /><div><small>{label}</small>{value}</div></li>)}
-          <li className="pf-quote-wechat"><Photo src={qr} alt="Phoenix WeChat QR code" width="64" height="64" /><div><small>WeChat</small>Scan to connect</div></li>
-        </ul>
+        <QuoteForm compact />
       </div>
-      <div className="pf-home-quote-card" data-reveal><QuoteForm compact tabs /></div>
     </div>
   </section>;
 }
@@ -993,7 +1042,8 @@ const freightOptions = ['Palletised freight', 'Cartons', 'Container freight', 'D
 const compactQuoteFields = [
   ['origin', 'Origin', 'Suburb, state or country', 'text'],
   ['destination', 'Destination', 'Suburb, state or country', 'text'],
-  quoteFields[0], quoteFields[4],
+  ['name', 'Name', 'Full name', 'text', 'name'],
+  ['email', 'Email', 'Work email address', 'email', 'email'],
 ];
 
 // Origin and destination go into their own fields when the form has them, otherwise into the details.
@@ -1008,7 +1058,7 @@ function fillRoute(fields, { origin, destination }) {
   if (notes.length) fields.namedItem('details').value = notes.join('\n');
 }
 
-function QuoteForm({ compact = false, tabs = false }) {
+function QuoteForm({ compact = false }) {
   const fieldsToShow = compact ? compactQuoteFields : quoteFields;
   const formRef = useRef(null);
   const [sent, setSent] = useState(false);
@@ -1048,10 +1098,7 @@ function QuoteForm({ compact = false, tabs = false }) {
     <FormSelect id="quote-service" name="service" placeholder="Choose a service" options={serviceOptions} value={serviceSlug} onValueChange={setServiceSlug} required />
   </div>;
   return <form className="pf-quote-form" id="quote" onSubmit={prepare} ref={formRef}>
-    <h2>Request a quote</h2><p>Share the details below, then send your request using your email app.</p>
-    {tabs && <div className="pf-quote-tabs" role="group" aria-label="Service">
-      {services.map(service => <button type="button" key={service.slug} aria-pressed={serviceSlug === service.slug} onClick={() => setServiceSlug(service.slug)}>{service.shortTitle}</button>)}
-    </div>}
+    <h2>Request a quote</h2><p>{compact ? 'Share the basics so we can help with your shipment.' : 'Share the details below, then send your request using your email app.'}</p>
     <div className="pf-fields">
       {compact && serviceField}
       {fieldsToShow.map(([key, label, placeholder, type, autoComplete]) => <div className="pf-field" key={key}>
@@ -1065,10 +1112,12 @@ function QuoteForm({ compact = false, tabs = false }) {
       </div>}
       <div className="pf-field pf-full">
         <label htmlFor="quote-details">{compact ? 'Freight details' : 'Special requests'}</label>
-        <Textarea id="quote-details" name="details" rows={4} placeholder={compact ? 'Quantities, dimensions and weight' : 'Pick-up and delivery locations, timing, dimensions or anything we should know.'} />
+        <Textarea id="quote-details" name="details" rows={4} placeholder={compact ? 'Include quantities, dimensions and weight if you have them.' : 'Pick-up and delivery locations, timing, dimensions or anything we should know.'} />
       </div>
     </div>
-    <Action type="submit">Prepare Quote Request</Action>
+    {compact
+      ? <button type="submit" className="pf-action pf-red pf-quote-submit">Request a quote <ArrowRight size={17} aria-hidden="true" /></button>
+      : <Action type="submit">Prepare Quote Request</Action>}
     {sent && <p role="status">Send the prepared request from your email app.</p>}
     <small>We use your details to respond to your enquiry. <a href="/privacy">Privacy Policy</a>.</small>
   </form>;
