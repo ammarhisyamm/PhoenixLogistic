@@ -707,5 +707,4 @@
   [data-pf-curtain="in"] .pf-hero-copy > :nth-child(n+3) { --pf-rise: .14s; }
 }
 @keyframes pf-curtain-rise { from { opacity: 0; transform: translateY(24px); } }
-/* The mark sits on the red layer, so it is shown as a white knockout. */
-.pf-curtain-mark { filter: brightness(0) invert(1); }
+/* The mark sits on the red layer, so it uses the white knockout logo (assets/phoenix-logo-white.png). */
