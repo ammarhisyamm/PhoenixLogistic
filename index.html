@@ -11,8 +11,47 @@
     <meta property="og:image" content="https://phoenix-logistic.vercel.app/assets/phoenix-fleet.webp" />
     <link rel="icon" type="image/png" href="/assets/phoenix-logo.png" />
     <title>Phoenix Global Logistics</title>
+    <script>
+      // Page transition, incoming half: if the previous Phoenix page covered the screen, start covered.
+      try {
+        if (sessionStorage.getItem('pf-curtain')) {
+          sessionStorage.removeItem('pf-curtain');
+          document.documentElement.dataset.pfCurtain = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'fade-in' : 'in';
+        }
+      } catch {}
+    </script>
   </head>
   <body>
+    <div class="pf-curtain" aria-hidden="true"><div class="pf-curtain-red"></div><img class="pf-curtain-mark" src="/assets/phoenix-logo-light.png" width="88" height="73" alt="" /></div>
+    <script>
+      // Page transition, outgoing half: cover the page, then follow the link. Internal page links only.
+      (() => {
+        const html = document.documentElement;
+        const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+        addEventListener('click', event => {
+          if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          const link = event.target.closest && event.target.closest('a[href]');
+          if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download') || link.dataset.noTransition !== undefined) return;
+          const url = new URL(link.href, location.href);
+          if (url.origin !== location.origin || !/^https?:$/.test(url.protocol)) return;
+          if (/\.[a-z0-9]{2,5}$/i.test(url.pathname)) return;
+          const here = location.pathname.replace(/\/$/, '') || '/';
+          const there = url.pathname.replace(/\/$/, '') || '/';
+          if (there === here && url.search === location.search) return;
+          event.preventDefault();
+          const fast = reduced();
+          html.dataset.pfCurtain = fast ? 'fade-out' : 'out';
+          setTimeout(() => {
+            try { sessionStorage.setItem('pf-curtain', '1'); } catch {}
+            location.href = url.href;
+          }, fast ? 160 : 640);
+        });
+        // Coming back through the back/forward cache: never stay covered.
+        addEventListener('pageshow', ({ persisted }) => {
+          if (persisted && /out/.test(html.dataset.pfCurtain || '')) delete html.dataset.pfCurtain;
+        });
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/prototypes/phoenix/main.jsx"></script>
   </body>

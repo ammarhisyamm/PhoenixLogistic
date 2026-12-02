@@ -618,16 +618,17 @@ const networkFacts = [
   ['dark', 'Delivery network', '6 states', 'NSW, VIC, QLD, SA, WA, NT'],
 ];
 
+// [city, type, x, y, side]. Each label sits beside its own dot, on the side away from the lanes.
 const networkCities = [
-  ['Shanghai', 'Origin port', 188.8, 42.1, 205, 55],
-  ['Ningbo', 'Origin port', 189.8, 61.7, 72, 67],
-  ['Shenzhen', 'Origin port', 97.1, 163.2, 112, 150],
-  ['Darwin', 'Delivery network', 304.7, 606.4, 320, 592],
-  ['Brisbane', 'Delivery network', 579.2, 805.3, 432, 758],
-  ['Perth', 'Delivery network', 119.4, 869.4, 134, 850],
-  ['Adelaide', 'Delivery network', 400.7, 913.7, 270, 901],
-  ['Sydney', 'Phoenix depot', 556.7, 897.8, 398, 824],
-  ['Melbourne', 'Phoenix depot', 479.4, 958.1, 262, 977],
+  ['Shanghai', 'Origin port', 188.8, 42.1, 'above-right'],
+  ['Ningbo', 'Origin port', 189.8, 61.7, 'above-left'],
+  ['Shenzhen', 'Origin port', 97.1, 163.2, 'above'],
+  ['Darwin', 'Delivery network', 304.7, 606.4, 'left'],
+  ['Brisbane', 'Delivery network', 579.2, 805.3, 'right'],
+  ['Perth', 'Delivery network', 119.4, 869.4, 'right'],
+  ['Adelaide', 'Delivery network', 400.7, 913.7, 'below-left'],
+  ['Sydney', 'Phoenix depot', 556.7, 897.8, 'below-right'],
+  ['Melbourne', 'Phoenix depot', 479.4, 958.1, 'below-right'],
 ];
 const cityStage = type => type === 'Origin port' ? 'origin' : type === 'Phoenix depot' ? 'depot' : 'city';
 
@@ -696,8 +697,8 @@ function HomeNetwork() {
             })}
           </svg>
           <ul className="pf-home-map-labels" aria-label="Ports, depots and delivery cities">
-            {networkCities.map(([city, type, , , left, top]) => <li key={city} data-depot={type === 'Phoenix depot'} data-stage={cityStage(type)} style={{ left: left / 6.9 + '%', top: top / 10.4 + '%' }}>
-              <strong>{city}</strong><span>{type}</span>
+            {networkCities.map(([city, type, x, y, side]) => <li key={city} data-depot={type === 'Phoenix depot'} data-stage={cityStage(type)} data-side={side} style={{ left: x / 6.9 + '%', top: y / 10.4 + '%' }}>
+              <span><strong>{city}</strong><small>{type}</small></span>
             </li>)}
           </ul>
         </div>

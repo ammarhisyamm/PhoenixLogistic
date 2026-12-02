@@ -528,14 +528,7 @@
   [data-pf-scrolled] .prototype-shell .mobile-header { background: #1b1819b8 !important; }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
-  ::view-transition-old(root) { animation: pf-page-out 220ms ease-out both; }
-  ::view-transition-new(root) { animation: pf-page-in 360ms cubic-bezier(.22,1,.36,1) both; }
-  ::view-transition-group(phoenix-navbar) { animation-duration: 240ms; }
-  @keyframes pf-page-out { to { opacity: 0; transform: scale(.996); } }
-  @keyframes pf-page-in { from { opacity: .55; transform: translateY(6px) scale(1.005); } }
-}
+/* Page-to-page navigation uses the curtain at the end of this file instead of a view transition. */
 .pf-intro { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   html[data-pf-intro] { overflow: hidden; }
@@ -685,3 +678,32 @@
 @media (max-width: 599px) {
   .pf-legal-row { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Page transition (see index.html). Dark panel wipes down over the page, a red layer follows,
+   the Phoenix mark sits in the centre; on the next page both carry on downward to reveal it.
+   Pure CSS on the incoming side, so a page never stays covered if the script bundle fails. */
+.pf-curtain { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; overflow: hidden; pointer-events: none; background: #1b1819; transform: translateY(-101%); }
+.pf-curtain-red { position: absolute; inset: 0; background: linear-gradient(180deg, #ec111d, #c20a16); transform: scaleY(0); transform-origin: top; }
+.pf-curtain-mark { position: relative; width: clamp(64px, 6vw, 88px); height: auto; opacity: 0; }
+[data-pf-curtain="out"] .pf-curtain { animation: pf-curtain-cover .5s var(--pf-ease) both; pointer-events: auto; }
+[data-pf-curtain="out"] .pf-curtain-red { animation: pf-curtain-fill .5s .1s var(--pf-ease) both; }
+[data-pf-curtain="out"] .pf-curtain-mark { animation: pf-curtain-mark .3s .32s ease both; }
+[data-pf-curtain="in"] .pf-curtain { transform: none; animation: pf-curtain-leave .55s .14s var(--pf-ease) both; }
+[data-pf-curtain="in"] .pf-curtain-red { transform: none; transform-origin: bottom; animation: pf-curtain-empty .48s .06s var(--pf-ease) both; }
+[data-pf-curtain="in"] .pf-curtain-mark { opacity: 1; animation: pf-curtain-mark .22s reverse ease both; }
+[data-pf-curtain="fade-out"] .pf-curtain { transform: none; animation: pf-curtain-fade .16s ease both; pointer-events: auto; }
+[data-pf-curtain="fade-in"] .pf-curtain { transform: none; animation: pf-curtain-fade .22s reverse ease both; }
+@keyframes pf-curtain-cover { from { transform: translateY(-101%); } to { transform: none; } }
+@keyframes pf-curtain-fill { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes pf-curtain-leave { from { transform: none; } to { transform: translateY(101%); } }
+@keyframes pf-curtain-empty { from { transform: none; } to { transform: scaleY(0); } }
+@keyframes pf-curtain-mark { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes pf-curtain-fade { from { opacity: 0; } to { opacity: 1; } }
+/* The new page's opening text rises in as the cover clears. */
+[data-pf-curtain="in"] { --pf-intro-delay: .42s; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-pf-curtain="in"] .pf-hero-copy > * { animation: pf-curtain-rise .7s calc(.42s + var(--pf-rise, 0s)) var(--pf-ease) both; }
+  [data-pf-curtain="in"] .pf-hero-copy > :nth-child(2) { --pf-rise: .07s; }
+  [data-pf-curtain="in"] .pf-hero-copy > :nth-child(n+3) { --pf-rise: .14s; }
+}
+@keyframes pf-curtain-rise { from { opacity: 0; transform: translateY(24px); } }
