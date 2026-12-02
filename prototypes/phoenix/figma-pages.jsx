@@ -300,8 +300,10 @@ const prefersReducedMotion = () => typeof matchMedia === 'function' && matchMedi
 function scrollToSection(id) {
   const target = document.getElementById(id);
   if (!target) return null;
+  // Lets the motion script settle a hidden block first, so the scroll lands on its final position.
+  document.dispatchEvent(new CustomEvent('phoenix:before-jump', { detail: target }));
   target.scrollIntoView({ behavior: prefersReducedMotion() ? 'instant' : 'smooth', block: 'start' });
-  history.replaceState(null, '', '#' + id);
+  window.history.replaceState(null, '', '#' + id);
   return target;
 }
 
@@ -1247,8 +1249,9 @@ export function FigmaPages({ route, base = '' }) {
     let dispose;
     import('./figma-motion').then(({ setupFigmaMotion }) => {
       if (active) dispose = setupFigmaMotion(site, route.page);
-    }).catch(() => {
+    }).catch(error => {
       // The page remains usable when the animation bundle cannot load.
+      console.warn('Phoenix motion unavailable', error);
     });
     return () => {
       active = false;

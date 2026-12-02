@@ -50,7 +50,7 @@ function mapSequence(figure, ease) {
     gsap.set(path, { strokeDasharray: length, strokeDashoffset: length });
   });
   gsap.set(pins, { opacity: 0, scale: .6, transformOrigin: '50% 50%' });
-  gsap.set(air, { opacity: 0 });
+  if (air.length) gsap.set(air, { opacity: 0 });
 
   const done = () => {
     gsap.set(lines, { clearProps: 'strokeDasharray,strokeDashoffset' });
@@ -97,14 +97,17 @@ function revealOnScroll(site, ease, counts) {
   const distance = target => target.dataset.reveal === 'heading' ? 32 : target.dataset.reveal === 'copy' ? 22 : 28;
 
   const pending = new Set();
+  let anchor = null;
+  try { anchor = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch { /* malformed hash */ }
   for (const unit of units) {
-    if (unit.trigger.getBoundingClientRect().top < innerHeight) continue;
+    // Blocks already on screen, and the block an anchor link points at, are never hidden.
+    if (unit.trigger.getBoundingClientRect().top < innerHeight || (anchor && unit.trigger.contains(anchor))) continue;
     unit.photos = unit.targets.flatMap(target => Array.from(target.querySelectorAll('.pf-what-photo')));
     unit.counts = Array.from(unit.trigger.querySelectorAll('[data-count]'));
     unit.map = unit.trigger.matches('[data-map-sequence]') ? mapSequence(unit.trigger, ease) : null;
     unit.counts.forEach(holdWidth);
     gsap.set(unit.targets, { opacity: 0, y: (index, target) => distance(target) });
-    gsap.set(unit.photos, { scale: 1.08 });
+    if (unit.photos.length) gsap.set(unit.photos, { scale: 1.08 });
     pending.add(unit);
   }
 
@@ -117,8 +120,8 @@ function revealOnScroll(site, ease, counts) {
       return;
     }
     unit.timeline = gsap.timeline({ onComplete: () => clear(unit) })
-      .to(unit.targets, { opacity: 1, y: 0, duration: .85, ease, stagger: unit.stagger }, 0)
-      .to(unit.photos, { scale: 1, duration: 1.3, ease, stagger: unit.stagger }, 0);
+      .to(unit.targets, { opacity: 1, y: 0, duration: .85, ease, stagger: unit.stagger }, 0);
+    if (unit.photos.length) unit.timeline.to(unit.photos, { scale: 1, duration: 1.3, ease, stagger: unit.stagger }, 0);
     unit.counts.forEach(target => countUp(target, counts));
     unit.map?.play();
   }
@@ -136,6 +139,8 @@ function revealOnScroll(site, ease, counts) {
   function showFocused({ target }) {
     for (const unit of pending) if (unit.trigger.contains(target)) show(unit, false);
   }
+  const showJumpTarget = ({ detail }) => showFocused({ target: detail });
+  document.addEventListener('phoenix:before-jump', showJumpTarget);
   // Safety net: anything still waiting above the fold after load is shown.
   const safety = setTimeout(() => {
     for (const unit of pending) {
@@ -154,11 +159,12 @@ function revealOnScroll(site, ease, counts) {
     cancelAnimationFrame(frame);
     events.forEach(type => removeEventListener(type, schedule));
     site.removeEventListener('focusin', showFocused);
+    document.removeEventListener('phoenix:before-jump', showJumpTarget);
     ScrollTrigger.removeEventListener('refresh', schedule);
     for (const unit of units) {
       unit.timeline?.kill();
       unit.map?.kill();
-      if (unit.targets) clear({ targets: unit.targets, photos: unit.photos || [] });
+      if (unit.photos) clear(unit);
     }
   };
 }
