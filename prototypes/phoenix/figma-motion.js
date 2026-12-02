@@ -1,39 +1,183 @@
 import { gsap } from 'gsap';
+import { CustomEase } from 'gsap/CustomEase';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
-gsap.registerPlugin(ScrollTrigger);
+gsap.registerPlugin(ScrollTrigger, CustomEase);
 
-function revealHome(site) {
-  const animations = new Map();
-  const observer = new IntersectionObserver(entries => {
-    for (const { target, isIntersecting } of entries) {
-      if (!isIntersecting) continue;
-      observer.unobserve(target);
-      if (target.matches(':focus-within')) continue;
-      const animation = target.animate(
-        [{ opacity: .18, transform: 'translateY(22px)' }, { opacity: 1, transform: 'none' }],
-        { duration: 760, easing: 'cubic-bezier(.22, 1, .36, 1)' }
-      );
-      animations.set(target, animation);
-      animation.finished.then(() => animations.delete(target), () => animations.delete(target));
-    }
-  }, { threshold: .04 });
-  site.querySelectorAll('[data-home-reveal], .pf-footer-grid').forEach(element => {
-    if (element.getBoundingClientRect().top >= innerHeight) observer.observe(element);
+// One easing for every reveal, read from --pf-ease so CSS and GSAP stay in step.
+function sharedEase() {
+  const value = getComputedStyle(document.documentElement).getPropertyValue('--pf-ease');
+  const points = /cubic-bezier\(([^)]+)\)/.exec(value)?.[1] || '.22, 1, .36, 1';
+  CustomEase.create('pf-ease', points.split(',').map(Number).join(','));
+  return 'pf-ease';
+}
+
+// Count-ups keep the width of the final figure, so the line never reflows while counting.
+function countUp(target, counts) {
+  if (counts.has(target)) return;
+  const final = target.dataset.final ?? target.textContent;
+  const total = Number(target.dataset.count);
+  const suffix = target.dataset.suffix || '';
+  const value = { current: 0 };
+  const update = () => { target.textContent = Math.round(value.current).toLocaleString('en-AU') + suffix; };
+  update();
+  const tween = gsap.to(value, { current: total, duration: 1.2, ease: 'power3.out', onUpdate: update, onComplete: () => {
+    target.textContent = final;
+    counts.delete(target);
+  } });
+  counts.set(target, { tween, final });
+}
+function holdWidth(target) {
+  target.dataset.final ??= target.textContent;
+  target.style.minWidth = target.getBoundingClientRect().width + 'px';
+}
+
+// Network map: China ports, then the sea lanes draw, the depots pop, then road legs and cities.
+// It plays forward once. Jumping past it leaves the map fully drawn.
+function mapSequence(figure, ease) {
+  const stage = name => Array.from(figure.querySelectorAll(`[data-stage="${name}"]`));
+  const origins = stage('origin');
+  const depots = stage('depot');
+  const cities = stage('city');
+  const sea = Array.from(figure.querySelectorAll('.pf-home-map-sea path[data-draw]'));
+  const air = Array.from(figure.querySelectorAll('.pf-home-map-air path'));
+  const road = Array.from(figure.querySelectorAll('.pf-home-map-road path'));
+  const lines = [...sea, ...road];
+  const pins = [...origins, ...depots, ...cities];
+  figure.setAttribute('data-drawing', '');
+  lines.forEach(path => {
+    const length = path.getTotalLength();
+    gsap.set(path, { strokeDasharray: length, strokeDashoffset: length });
   });
-  const showFocused = ({ target }) => {
-    const block = target.closest('[data-home-reveal], .pf-footer-grid');
-    if (block) {
-      observer.unobserve(block);
-      animations.get(block)?.cancel();
+  gsap.set(pins, { opacity: 0, scale: .6, transformOrigin: '50% 50%' });
+  gsap.set(air, { opacity: 0 });
+
+  const done = () => {
+    gsap.set(lines, { clearProps: 'strokeDasharray,strokeDashoffset' });
+    gsap.set([...pins, ...air], { clearProps: 'opacity,transform' });
+    figure.removeAttribute('data-drawing');
+  };
+  const pop = { opacity: 1, scale: 1, duration: .5, ease };
+  const timeline = gsap.timeline({ paused: true, onComplete: done })
+    .to(origins, { ...pop, stagger: .08 }, .15)
+    .to(sea, { strokeDashoffset: 0, duration: 1.1, ease: 'power1.inOut', stagger: .12 }, .45)
+    .to(air, { opacity: 1, duration: .6, ease }, .7)
+    .to(depots, { ...pop, stagger: .1 }, 1.45)
+    .to(road, { strokeDashoffset: 0, duration: .9, ease: 'power1.inOut', stagger: .03 }, 1.7)
+    .to(cities, { ...pop, stagger: .06 }, 1.85);
+  return {
+    play: () => timeline.play(),
+    finish: () => { timeline.progress(1); },
+    kill: () => { timeline.kill(); done(); },
+  };
+}
+
+// Scroll reveals. Markup opts in with:
+//   [data-reveal-head]  a section intro; its [data-reveal="heading" | "copy"] children rise 32px / 22px, 90ms apart
+//   [data-reveal-cards] a group whose children rise and fade 75ms apart
+//   [data-reveal]       anything else that rises on its own
+// Nothing is hidden until this runs, so the page reads fine without JavaScript. Only blocks below
+// the first screen are hidden. A block reveals when its trigger is reached OR already passed, so
+// anchor jumps, restored scroll positions and fast flicks never leave content behind: blocks above
+// the viewport appear instantly, blocks in view animate.
+function revealOnScroll(site, ease, counts) {
+  const units = [];
+  const claimed = new Set();
+  site.querySelectorAll('[data-reveal-head]').forEach(head => {
+    const targets = Array.from(head.querySelectorAll('[data-reveal]'));
+    targets.forEach(target => claimed.add(target));
+    if (targets.length) units.push({ trigger: head, targets, stagger: .09 });
+  });
+  site.querySelectorAll('[data-reveal-cards]').forEach(group => {
+    units.push({ trigger: group, targets: Array.from(group.children), stagger: .075 });
+  });
+  site.querySelectorAll('[data-reveal]').forEach(target => {
+    if (!claimed.has(target)) units.push({ trigger: target, targets: [target], stagger: 0 });
+  });
+  const distance = target => target.dataset.reveal === 'heading' ? 32 : target.dataset.reveal === 'copy' ? 22 : 28;
+
+  const pending = new Set();
+  for (const unit of units) {
+    if (unit.trigger.getBoundingClientRect().top < innerHeight) continue;
+    unit.photos = unit.targets.flatMap(target => Array.from(target.querySelectorAll('.pf-what-photo')));
+    unit.counts = Array.from(unit.trigger.querySelectorAll('[data-count]'));
+    unit.map = unit.trigger.matches('[data-map-sequence]') ? mapSequence(unit.trigger, ease) : null;
+    unit.counts.forEach(holdWidth);
+    gsap.set(unit.targets, { opacity: 0, y: (index, target) => distance(target) });
+    gsap.set(unit.photos, { scale: 1.08 });
+    pending.add(unit);
+  }
+
+  const clear = unit => gsap.set([...unit.targets, ...unit.photos], { clearProps: 'opacity,transform' });
+  function show(unit, animate) {
+    pending.delete(unit);
+    if (!animate) {
+      clear(unit);
+      unit.map?.finish();
+      return;
+    }
+    unit.timeline = gsap.timeline({ onComplete: () => clear(unit) })
+      .to(unit.targets, { opacity: 1, y: 0, duration: .85, ease, stagger: unit.stagger }, 0)
+      .to(unit.photos, { scale: 1, duration: 1.3, ease, stagger: unit.stagger }, 0);
+    unit.counts.forEach(target => countUp(target, counts));
+    unit.map?.play();
+  }
+
+  let frame = 0;
+  function check() {
+    frame = 0;
+    const line = innerHeight * .88;
+    for (const unit of pending) {
+      const bounds = unit.trigger.getBoundingClientRect();
+      if (bounds.top < line) show(unit, bounds.bottom > 0);
+    }
+  }
+  const schedule = () => { frame ||= requestAnimationFrame(check); };
+  function showFocused({ target }) {
+    for (const unit of pending) if (unit.trigger.contains(target)) show(unit, false);
+  }
+  // Safety net: anything still waiting above the fold after load is shown.
+  const safety = setTimeout(() => {
+    for (const unit of pending) {
+      const bounds = unit.trigger.getBoundingClientRect();
+      if (bounds.top < innerHeight) show(unit, bounds.bottom > 0);
+    }
+  }, 2500);
+  const events = ['scroll', 'resize', 'hashchange', 'pageshow', 'load'];
+  events.forEach(type => addEventListener(type, schedule, { passive: true }));
+  site.addEventListener('focusin', showFocused);
+  ScrollTrigger.addEventListener('refresh', schedule);
+  check();
+
+  return () => {
+    clearTimeout(safety);
+    cancelAnimationFrame(frame);
+    events.forEach(type => removeEventListener(type, schedule));
+    site.removeEventListener('focusin', showFocused);
+    ScrollTrigger.removeEventListener('refresh', schedule);
+    for (const unit of units) {
+      unit.timeline?.kill();
+      unit.map?.kill();
+      if (unit.targets) clear({ targets: unit.targets, photos: unit.photos || [] });
     }
   };
-  site.addEventListener('focusin', showFocused);
-  return () => {
-    observer.disconnect();
-    animations.forEach(animation => animation.cancel());
-    site.removeEventListener('focusin', showFocused);
-  };
+}
+
+function homeParallax(site, mobile) {
+  const media = site.querySelector('.pf-hh-media-inner');
+  if (media) {
+    gsap.to(media, {
+      yPercent: mobile ? 3 : 6, ease: 'none',
+      scrollTrigger: { trigger: media.closest('.pf-hh'), start: 'top top', end: 'bottom top', scrub: true },
+    });
+  }
+  const map = site.querySelector('.pf-home-map-art');
+  if (map && !mobile) {
+    gsap.fromTo(map, { y: 22 }, {
+      y: -22, ease: 'none',
+      scrollTrigger: { trigger: map, start: 'top bottom', end: 'bottom top', scrub: true },
+    });
+  }
 }
 
 export function setupFigmaMotion(site, page) {
@@ -42,26 +186,22 @@ export function setupFigmaMotion(site, page) {
 
   motion.add('(prefers-reduced-motion: no-preference)', () => {
     const mobile = matchMedia('(max-width: 860px)').matches;
-    const disposeReveal = page === 'home' ? revealHome(site) : null;
     const counts = new Map();
+    const disposeReveal = revealOnScroll(site, sharedEase(), counts);
+    if (page === 'home') homeParallax(site, mobile);
+    // Figures outside a reveal group (service and about pages) count when they come into view.
     const observeCount = new IntersectionObserver(entries => {
       for (const { target, isIntersecting } of entries) {
         if (!isIntersecting) continue;
         observeCount.unobserve(target);
-        const final = target.textContent;
-        const total = Number(target.dataset.count);
-        const suffix = target.dataset.suffix;
-        const value = { current: 0 };
-        const update = () => { target.textContent = Math.round(value.current).toLocaleString('en-AU') + suffix; };
-        update();
-        const tween = gsap.to(value, { current: total, duration: 1.1, ease: 'power3.out', onUpdate: update, onComplete: () => {
-          target.textContent = final;
-          counts.delete(target);
-        } });
-        counts.set(target, { tween, final });
+        countUp(target, counts);
       }
     }, { threshold: .25 });
-    site.querySelectorAll('[data-count]').forEach(element => observeCount.observe(element));
+    site.querySelectorAll('[data-count]').forEach(element => {
+      if (element.closest('[data-reveal-head], [data-reveal-cards], [data-reveal]')) return;
+      holdWidth(element);
+      observeCount.observe(element);
+    });
 
     const gallery = site.querySelector('.pf-about-truck');
     const vehicle = gallery?.querySelector('.pf-about-vehicle');
@@ -107,7 +247,7 @@ export function setupFigmaMotion(site, page) {
     }
 
     return () => {
-      disposeReveal?.();
+      disposeReveal();
       observeCount.disconnect();
       counts.forEach(({ tween, final }, element) => {
         tween.kill();
@@ -132,49 +272,5 @@ export function setupFigmaMotion(site, page) {
     }, site);
   }
 
-  const services = site.querySelector('.pf-services');
-  if (services) {
-    motion.add('(min-width: 901px) and (min-height: 900px) and (prefers-reduced-motion: no-preference)', () => {
-      const panel = services.querySelector('.pf-services-panel');
-      const list = panel.querySelector('.pf-service-list');
-      const top = 84;
-      const distance = () => list.scrollWidth - list.clientWidth;
-      services.setAttribute('data-scroll-rail', '');
-      const sync = ({ progress }) => { list.scrollLeft = distance() * progress; };
-      const trigger = ScrollTrigger.create({
-        trigger: services,
-        start: `top ${top}px`,
-        end: () => `+=${distance()}`,
-        pin: panel,
-        refreshPriority: 1,
-        onUpdate: sync,
-        onRefresh: sync,
-      });
-
-      function moveTo(left, behavior) {
-        window.scrollTo({ top: trigger.start + gsap.utils.clamp(0, distance(), left), behavior });
-      }
-      function navigate(event) {
-        event.preventDefault();
-        moveTo(event.detail, 'smooth');
-      }
-      function followFocus({ target }) {
-        if (!target.matches(':focus-visible')) return;
-        const item = target.closest('li');
-        const viewport = list.getBoundingClientRect();
-        const bounds = item.getBoundingClientRect();
-        if (bounds.left < viewport.left || bounds.right > viewport.right) {
-          moveTo(item.offsetLeft - list.firstElementChild.offsetLeft, 'instant');
-        }
-      }
-      list.addEventListener('phoenix:rail-scroll', navigate);
-      list.addEventListener('focusin', followFocus);
-      return () => {
-        list.removeEventListener('phoenix:rail-scroll', navigate);
-        list.removeEventListener('focusin', followFocus);
-        services.removeAttribute('data-scroll-rail');
-      };
-    }, site);
-  }
   return () => motion.revert();
 }

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, CaretDown, Check, Clock, Crosshair,
-  ChatCircle, EnvelopeSimple, Globe, Handshake, List, MapPin, Package, Pause, Phone, Play, Truck, Warehouse, X,
+  ChatCircle, ClockCounterClockwise, EnvelopeSimple, Globe, Handshake, Headset, List, MapPin, Package, Pause, Phone, Play, Quotes, SealCheck, Signature, Truck, Warehouse, X,
 } from '@phosphor-icons/react';
 import '@fontsource-variable/geist';
 import { company, faqs, importEmail, legacyServiceSlugs, qualitySteps, services, transportEmail } from '../../src/data';
@@ -146,7 +146,7 @@ function TruckLivery() {
   return <Photo src={designImage('about-truck-livery')} className="pf-truck-livery" />;
 }
 
-function Footer({ base }) {
+function Footer({ base, wordmark = false }) {
   const [open, setOpen] = useState(false);
   return <footer className="pf-footer">
     <div className="pf-wrap">
@@ -185,6 +185,7 @@ function Footer({ base }) {
       </div>
       <div className="pf-footer-bottom"><p>© 2026 Phoenix Global Logistics</p><a href={base + '/privacy'}>Privacy Policy</a><a href={base + '/terms'}>Terms of Carriage &amp; Conditions</a></div>
     </div>
+    {wordmark && <div className="pf-footer-wordmark" aria-hidden="true">Phoenix</div>}
   </footer>;
 }
 
@@ -292,47 +293,215 @@ const railDetails = [
   ['Customs', 'Import documentation', 'Tariff compliance coordination', 'Biosecurity and quarantine coordination'],
   ['Dangerous goods', 'Cargo and packaging assessment', 'Documentation review', 'Acceptance confirmed before booking'],
 ];
+const servicePhoto = service => ['international-freight', 'customs-clearance', 'dangerous-goods'].includes(service.slug)
+  ? prototypeImage('service-banners/' + service.slug + '-mobile.webp')
+  : serviceCard(service);
+const prefersReducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function scrollToSection(id) {
+  const target = document.getElementById(id);
+  if (!target) return null;
+  target.scrollIntoView({ behavior: prefersReducedMotion() ? 'instant' : 'smooth', block: 'start' });
+  history.replaceState(null, '', '#' + id);
+  return target;
+}
 
-function ServiceRail({ base }) {
-  const rail = useRef(null);
-  const [edges, setEdges] = useState({ start: true, end: false });
-  function go(direction) {
-    const list = rail.current;
-    const first = list.children[0].offsetLeft;
-    const offsets = Array.from(list.children, item => item.offsetLeft - first);
-    const target = direction > 0
-      ? offsets.find(left => left > list.scrollLeft + 2) ?? list.scrollWidth
-      : offsets.findLast(left => left < list.scrollLeft - 2) ?? 0;
-    const handledByPageScroll = !list.dispatchEvent(new CustomEvent('phoenix:rail-scroll', { detail: target, cancelable: true }));
-    if (!handledByPageScroll) list.scrollTo({ left: target });
+// The line icons in public/assets/icon-*.svg, inlined so they follow the text colour.
+const lineIcons = {
+  container: <><path d="M4 10H44V38H4V10Z" /><path d="M12 10V38M20 10V38M28 10V38M36 10V38" /></>,
+  globe: <><path d="M42 24a18 18 0 1 1-36 0a18 18 0 0 1 36 0Z" /><path d="M6 24h36M19.5 24c0-7.5 1.5-15 4.5-18c3 3 4.5 10.5 4.5 18s-1.5 15-4.5 18c-3-3-4.5-10.5-4.5-18Z" /></>,
+  document: <><path d="M12 4H30L38 12V44H12V4Z" /><path d="M30 4V12H38M18 22H32M18 29H32M18 36H26" /></>,
+  truck: <><path d="M28 34V12H4V34H28ZM28 34H43V26L36 19H28V34Z" /><circle cx="12" cy="36" r="4" /><circle cx="36" cy="36" r="4" /></>,
+  parcel: <><path d="M6 14L24 6L42 14V34L24 42L6 34V14Z" /><path d="M6 14L24 22M24 22L42 14M24 22V42" /></>,
+  warehouse: <><path d="M4 18L24 6L44 18V42H4V18Z" /><path d="M12 42V24H36V42M12 30H36M12 36H36" /></>,
+  pin: <><path d="M24 44s14-12 14-24a14 14 0 0 0-28 0c0 12 14 24 14 24Z" /><path d="M18 18L24 15L30 18V25L24 28L18 25V18Z" /></>,
+};
+function LineIcon({ name, size = 22 }) {
+  return <svg className="pf-line-icon" viewBox="0 0 48 48" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{lineIcons[name]}</svg>;
+}
+
+const railChips = [
+  ['Sea freight', 'container', 'international-freight'],
+  ['Air freight', 'globe', 'international-freight'],
+  ['Customs clearance', 'document', 'customs-clearance'],
+  ['Road transport', 'truck', 'road-freight-and-transport'],
+  ['Last-mile delivery', 'pin', 'road-freight-and-transport'],
+  ['Warehousing', 'warehouse', 'warehousing-and-3pl'],
+  ['3PL', 'parcel', 'warehousing-and-3pl'],
+];
+
+function HomeHeroMedia() {
+  const video = useRef(null);
+  useEffect(() => {
+    const player = video.current;
+    if (prefersReducedMotion()) return;
+    // Play only while the hero is on screen; decoding off screen costs frames elsewhere on the page.
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !document.hidden) player.play().catch(() => {});
+      else player.pause();
+    });
+    observer.observe(player);
+    return () => observer.disconnect();
+  }, []);
+  return <div className="pf-hh-media" aria-hidden="true">
+    <div className="pf-hh-media-inner">
+      <picture>
+        <source media="(max-width: 767px) and (orientation: portrait)" srcSet="/option2/media/cine-poster-m.webp" />
+        <img className="pf-hh-poster" src="/option2/media/cine-poster.webp" alt="" width="1600" height="900" fetchPriority="high" decoding="async" />
+      </picture>
+      <video ref={video} muted loop playsInline preload="metadata" onTimeUpdate={({ currentTarget }) => {
+        if (currentTarget.currentTime >= .8) currentTarget.setAttribute('data-ready', '');
+      }}>
+        <source media="(max-width: 767px) and (orientation: portrait)" src="/option2/media/cine-m.mp4" type="video/mp4" />
+        <source src="/option2/media/cine-540.mp4" type="video/mp4" />
+      </video>
+    </div>
+  </div>;
+}
+
+function QuickQuote({ base }) {
+  function submit(event) {
+    const quote = document.getElementById('quote');
+    if (!quote) return; // No form on this page: the browser opens the contact page with the fields in the URL.
+    event.preventDefault();
+    const detail = Object.fromEntries(new FormData(event.currentTarget));
+    scrollToSection('quote');
+    quote.dispatchEvent(new CustomEvent('phoenix:prefill', { detail }));
   }
-  function onScroll(event) {
-    const list = event.currentTarget;
-    const start = list.scrollLeft <= 2;
-    const end = list.scrollLeft + list.clientWidth >= list.scrollWidth - 2;
-    setEdges(previous => previous.start === start && previous.end === end ? previous : { start, end });
+  return <form className="pf-qq" action={base + '/contact#quote'} method="get" onSubmit={submit} aria-label="Quick quote">
+    <label className="pf-qq-field"><span>From</span><input name="origin" placeholder="e.g. Shenzhen, China" autoComplete="off" /></label>
+    <label className="pf-qq-field"><span>To</span><input name="destination" placeholder="e.g. Sydney NSW" autoComplete="off" /></label>
+    <label className="pf-qq-field pf-qq-service"><span>Service</span>
+      <select name="service" defaultValue="">
+        <option value="">Choose a service</option>
+        {services.map(service => <option key={service.slug} value={service.slug}>{service.shortTitle}</option>)}
+      </select>
+      <CaretDown size={14} aria-hidden="true" />
+    </label>
+    <button type="submit" className="pf-action pf-red">Get quote <ArrowRight size={15} aria-hidden="true" /></button>
+  </form>;
+}
+
+const heroWords = ['Your', 'Freight.', 'Our', 'Focus'];
+function HomeHero({ base }) {
+  function watch(event) {
+    const story = scrollToSection('our-story');
+    if (!story) return;
+    event.preventDefault();
+    story.querySelector('.pf-story-play')?.focus({ preventScroll: true });
   }
-  return <section id="services" className="pf-services">
-    <div className="pf-services-panel">
-      <div className="pf-wrap pf-section-head">
-        <div><HomeLabel>Our services</HomeLabel><h2 data-home-reveal>Six services. One team for your freight.</h2></div>
-        <div className="pf-service-rail-aside">
-          <p>From international arrivals to storage, transport and delivery.</p>
-          <div className="pf-rail-controls">
-            <button type="button" aria-label="Previous service" disabled={edges.start} onClick={() => go(-1)}><ArrowLeft size={20} /></button>
-            <button type="button" aria-label="Next service" disabled={edges.end} onClick={() => go(1)}><ArrowRight size={20} /></button>
-          </div>
-        </div>
+  return <section className="pf-hh" aria-labelledby="pf-hh-title">
+    <HomeHeroMedia />
+    <div className="pf-hh-shade" aria-hidden="true" />
+    <div className="pf-hh-glow" aria-hidden="true" />
+    <div className="pf-wrap pf-hh-copy">
+      <p className="pf-hh-badge"><span>New</span>Amazon-approved carrier for NSW, VIC and QLD</p>
+      <h1 id="pf-hh-title" className="pf-hh-title">{heroWords.map((word, index) => <Fragment key={word}>
+        <span className="pf-hh-word" style={{ '--i': index }}><span>{word}</span></span>{index < heroWords.length - 1 ? ' ' : ''}
+      </Fragment>)}</h1>
+      <p className="pf-hh-sub">Sea, air, customs, trucks, warehousing and Amazon FBA prep.<br className="pf-desktop-break" /> One Australian family-owned team moving freight from China to your customer’s door.</p>
+      <div className="pf-hh-actions">
+        <Action href="#quote" onClick={event => { if (scrollToSection('quote')) event.preventDefault(); }}>Request a Quote <ArrowRight size={16} aria-hidden="true" /></Action>
+        <a className="pf-action pf-white pf-hh-watch" href="#our-story" onClick={watch}><span className="pf-hh-play"><Play size={11} weight="fill" aria-hidden="true" /></span>Watch Our Story</a>
       </div>
-      <ul className="pf-service-list" ref={rail} onScroll={onScroll} aria-label="Logistics services" data-home-reveal>
+      <QuickQuote base={base} />
+    </div>
+    <nav className="pf-hh-rail" aria-label="Our services">
+      <ul>{railChips.map(([label, icon, slug]) => <li key={label}>
+        <a href={base + '/services/' + slug}><LineIcon name={icon} /><span>{label}</span></a>
+      </li>)}</ul>
+    </nav>
+  </section>;
+}
+
+const trustItems = [
+  [SealCheck, 'Amazon-approved carrier', 'FC deliveries in NSW, VIC and QLD.'],
+  [ClockCounterClockwise, '21 years in cargo', 'Built on Phoenix International Cargo.'],
+  [Signature, 'Proof on every delivery', 'Depot scans and a signed POD.'],
+  [Headset, 'A real team you can reach', 'Sydney and Melbourne, 08:00–17:30.'],
+];
+function TrustBar() {
+  return <section className="pf-trust" aria-label="Why freight owners choose Phoenix">
+    <div className="pf-wrap">
+      <ul className="pf-trust-card">
+        {trustItems.map(([Icon, title, text], index) => <li key={title} style={{ "--i": index }}>
+          <Icon size={28} weight="light" aria-hidden="true" />
+          <div><strong>{title}</strong><p>{text}</p></div>
+        </li>)}
+      </ul>
+    </div>
+  </section>;
+}
+
+function Count({ value, suffix }) {
+  const text = value.toLocaleString('en-AU') + suffix;
+  return <span className="pf-count"><span className="pf-visually-hidden">{text}</span><span data-count={value} data-suffix={suffix} aria-hidden="true">{text}</span></span>;
+}
+
+function HomeLabel({ children }) {
+  return <span className="pf-home-label">{children}</span>;
+}
+
+const homeJourney = [
+  ['Arrive', 'Port Botany or Port of Melbourne'],
+  ['Depot', 'Received, checked and stored'],
+  ['Dispatch', 'Metro, interstate or linehaul'],
+  ['Delivered', 'Signed proof of delivery'],
+];
+
+function HomeBento({ base }) {
+  return <section className="pf-section pf-bento-section" aria-labelledby="pf-bento-title">
+    <div className="pf-wrap">
+      <div className="pf-split-heading" data-reveal-head>
+        <div><HomeLabel>One team. Every step.</HomeLabel><h2 id="pf-bento-title" data-reveal="heading">From origin to your door.</h2></div>
+        <p data-reveal="copy">Australian family-owned logistics, linking international arrivals with warehousing, road freight and final delivery from our Sydney and Melbourne depots.</p>
+      </div>
+      <div className="pf-bento" data-reveal-cards>
+        <figure className="pf-bento-tile is-photo is-truck">
+          <Photo src={prototypeImage('service-banners/road-freight-and-transport.webp')} alt="Phoenix truck at the dispatch door" />
+          <figcaption><strong>Australian-owned. Connected globally.</strong><span>Our own fleet and contracted operators for metro, interstate and linehaul freight.</span>
+            <a className="pf-text-link is-light" href={base + '/about'}><span>About Phoenix</span> <ArrowRight size={15} aria-hidden="true" /></a></figcaption>
+        </figure>
+        <div className="pf-bento-tile is-red"><Count value={1200} suffix="+" /><p>containers handled a year</p></div>
+        <div className="pf-bento-tile is-light is-cartons"><Count value={960} suffix="k+" /><p>cartons handled annually</p></div>
+        <div className="pf-bento-tile is-dark is-track">
+          <div className="pf-bento-track-head"><span className="pf-live-dot">Shipment tracking</span><a href={base + '/tracking'}>Track a shipment <ArrowUpRight size={14} aria-hidden="true" /></a></div>
+          <strong>Every handover, scanned.</strong>
+          <ol>{homeJourney.map(([title, detail], index) => <li key={title} data-state={index < 2 ? 'done' : index === 2 ? 'current' : 'next'}>
+            <span aria-hidden="true">{index < 2 ? <Check size={12} weight="bold" /> : '0' + (index + 1)}</span><div><b>{title}</b><small>{detail}</small></div>
+          </li>)}</ol>
+        </div>
+        <div className="pf-bento-tile is-light is-years"><Count value={21} suffix="+" /><p>years of cargo and logistics experience</p></div>
+        <figure className="pf-bento-tile is-photo is-depot">
+          <Photo src={designImage('about-values')} alt="Phoenix depot at Wetherill Park, Sydney" />
+          <figcaption><strong>Two depots</strong><span>Wetherill Park, Sydney · Truganina, Melbourne</span></figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>;
+}
+
+function HomeServices({ base }) {
+  const [active, setActive] = useState(0);
+  const hover = index => event => { if (event.pointerType === 'mouse') setActive(index); };
+  return <section id="services" className="pf-section pf-what" aria-labelledby="pf-what-title">
+    <div className="pf-wrap">
+      <div className="pf-split-heading" data-reveal-head>
+        <div><HomeLabel>What we do</HomeLabel><h2 id="pf-what-title" data-reveal="heading">Six services. One team for your freight.</h2></div>
+        <p data-reveal="copy">From international arrivals to storage, transport and delivery.</p>
+      </div>
+      <ul className="pf-what-cards" data-reveal-cards>
         {featuredServices.map((service, index) => {
-          const [category, ...highlights] = railDetails[index];
-          return <li key={service.slug} className="pf-home-service-card">
-            <Photo className="pf-home-service-photo" src={['international-freight', 'customs-clearance', 'dangerous-goods'].includes(service.slug) ? prototypeImage('service-banners/' + service.slug + '-mobile.webp') : serviceCard(service)} />
-            <span className="pf-home-service-index">{String(index + 1).padStart(2, '0')} {category}</span>
-            <div className="pf-home-service-copy">
-              <h3>{service.title}</h3><p>{service.description}</p>
-              <ul>{highlights.map(point => <li key={point}>{point}</li>)}</ul>
+          const [category, ...points] = railDetails[index];
+          const open = active === index;
+          return <li key={service.slug} className={'pf-what-card' + (open ? ' is-active' : '')} onPointerEnter={hover(index)}>
+            <Photo className="pf-what-photo" src={servicePhoto(service)} />
+            <button type="button" className="pf-what-toggle" aria-expanded={open} aria-controls={'pf-what-' + service.slug} onClick={() => setActive(index)} onFocus={() => setActive(index)}>
+              <span className="pf-what-index">{String(index + 1).padStart(2, '0')}</span><span className="pf-what-name">{service.shortTitle}</span>
+            </button>
+            <div className="pf-what-body" id={'pf-what-' + service.slug} inert={!open || undefined}>
+              <span className="pf-what-category">{category}</span>
+              <h3>{service.title}</h3>
+              <ul>{points.map(point => <li key={point}>{point}</li>)}</ul>
               <Action href={servicePath(base, service)} tone="white" aria-label={'Explore ' + service.title}>Explore <ArrowRight size={15} aria-hidden="true" /></Action>
             </div>
           </li>;
@@ -340,6 +509,240 @@ function ServiceRail({ base }) {
       </ul>
     </div>
   </section>;
+}
+
+function FbaBand({ base }) {
+  const fba = services[0];
+  return <section className="pf-fba" aria-labelledby="pf-fba-title">
+    <div className="pf-wrap pf-fba-grid">
+      <div data-reveal-head>
+        <span className="pf-fba-kicker"><AmazonMark size={18} /> Amazon FBA inbound &amp; prep</span>
+        <h2 id="pf-fba-title" data-reveal="heading">Container to fulfilment centre. Done right.</h2>
+        <p data-reveal="copy">{fba.intro}</p>
+        <div className="pf-actions" data-reveal="copy">
+          <Action href={servicePath(base, fba)} tone="white">Amazon FBA prep <ArrowRight size={15} aria-hidden="true" /></Action>
+          <Action href="#quote" tone="ghost" onClick={event => { if (scrollToSection('quote')) event.preventDefault(); }}>Request a quote</Action>
+        </div>
+      </div>
+      <ul className="pf-fba-points" data-reveal-cards>
+        <li><strong>~50</strong><span>containers a month for Amazon-related operations</span></li>
+        <li><strong>55,000</strong><span>cartons processed monthly</span></li>
+        <li><strong>NSW · VIC · QLD</strong><span>Approved carrier for small-parcel fulfilment-centre deliveries</span></li>
+        <li><strong>FNSKU</strong><span>Labelling, palletising and delivery-slot booking</span></li>
+      </ul>
+    </div>
+  </section>;
+}
+
+const networkSteps = [
+  ['Pickup in China', 'Origin', 'Partners collect and consolidate at the factory or warehouse.'],
+  ['Sea or air', 'In transit', 'FCL, LCL or air freight into Australia.'],
+  ['Customs clearance', 'On arrival', 'We coordinate entries, duties and paperwork with clearance partners.'],
+  ['Phoenix depot', 'Sydney · Melbourne', 'Freight is unpacked, checked and stored or cross-docked.'],
+  ['Delivered', 'Your door or Amazon FC', 'Freight moves to your destination, with signed proof of delivery.'],
+];
+
+const networkLanes = [['sea', 'Sea freight'], ['air', 'Air freight']];
+
+const networkCities = [
+  ['Shanghai', 'Origin port', 188.8, 42.1, 205, 55],
+  ['Ningbo', 'Origin port', 189.8, 61.7, 72, 67],
+  ['Shenzhen', 'Origin port', 97.1, 163.2, 112, 150],
+  ['Darwin', 'Delivery network', 304.7, 606.4, 320, 592],
+  ['Brisbane', 'Delivery network', 579.2, 805.3, 432, 758],
+  ['Perth', 'Delivery network', 119.4, 869.4, 134, 850],
+  ['Adelaide', 'Delivery network', 400.7, 913.7, 270, 901],
+  ['Sydney', 'Phoenix depot', 556.7, 897.8, 398, 824],
+  ['Melbourne', 'Phoenix depot', 479.4, 958.1, 262, 977],
+];
+const cityStage = type => type === 'Origin port' ? 'origin' : type === 'Phoenix depot' ? 'depot' : 'city';
+
+function HomeNetwork() {
+  const [paused, setPaused] = useState(false);
+  const map = useRef(null);
+
+  useEffect(() => {
+    const figure = map.current;
+    if (!('IntersectionObserver' in window)) {
+      figure.dataset.inView = true;
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      figure.dataset.inView = entry.isIntersecting;
+    });
+    observer.observe(figure);
+    return () => observer.disconnect();
+  }, []);
+
+  return <section className="pf-section pf-home-network" aria-labelledby="home-network-title">
+    <div className="pf-wrap pf-home-network-grid">
+      <div className="pf-home-network-copy">
+        <div data-reveal-head>
+          <HomeLabel>Network</HomeLabel>
+          <h2 id="home-network-title" data-reveal="heading">China to your door.</h2>
+          <p data-reveal="copy">Our partners in China handle pickup and consolidation. From customs coordination to final delivery, our team keeps your freight moving through our Australian network.</p>
+        </div>
+        <ol className="pf-home-network-steps" data-reveal-cards>
+          {networkSteps.map(([title, stage, description], index) => <li key={title}>
+            <span className="pf-step-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+            <div><strong>{title}</strong> <span>{stage}</span><p>{description}</p></div>
+          </li>)}
+        </ol>
+        <p className="pf-home-network-note">Transit times vary by route and service. Your quote confirms timing.</p>
+      </div>
+      <figure className="pf-home-map" ref={map} data-in-view="false" data-paused={paused} data-map-sequence data-reveal>
+        <figcaption>
+          <ul aria-label="Map legend">
+            {[['sea', 'Sea freight'], ['air', 'Air freight'], ['depot', 'Phoenix depots'], ['city', 'Ports and cities']].map(([id, label]) =>
+              <li className="pf-home-network-key" data-kind={id} key={id}>{label}</li>)}
+          </ul>
+          <button className="pf-home-map-play" type="button" onClick={() => setPaused(value => !value)} aria-label={paused ? 'Play route animation' : 'Pause route animation'}>
+            {paused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
+          </button>
+        </figcaption>
+        <div className="pf-home-map-art" id="home-network-routes">
+          <Photo src={prototypeImage('figma-sync/home-network.svg')} width="690" height="1040" />
+          <svg viewBox="0 0 690 1040" aria-hidden="true">
+            <g className="pf-home-map-road" data-muted="false">
+              {networkRoutes.road.map(path => <path d={path} key={path} data-draw />)}
+            </g>
+            {networkLanes.map(([id]) => <g key={id} className={'pf-home-map-' + id} data-muted="false">
+              {networkRoutes[id].map(path => <path d={path} key={path} data-draw={id === 'sea' || undefined} />)}
+              {id === 'sea' && networkRoutes.sea.map((path, index) => <path className="pf-home-map-current" d={path} pathLength="100" key={'flow-' + index} />)}
+            </g>)}
+            {networkCities.map(([city, type, x, y]) => {
+              const depot = type === 'Phoenix depot';
+              return <g key={city} className={depot ? 'pf-home-map-depot' : 'pf-home-map-pin'} data-stage={cityStage(type)}>
+                {depot && <circle cx={x} cy={y} r="13" />}
+                <circle cx={x} cy={y} r={depot ? 7 : 4.2} />
+              </g>;
+            })}
+          </svg>
+          <ul className="pf-home-map-labels" aria-label="Ports, depots and delivery cities">
+            {networkCities.map(([city, type, , , left, top]) => <li key={city} data-depot={type === 'Phoenix depot'} data-stage={cityStage(type)} style={{ left: left / 6.9 + '%', top: top / 10.4 + '%' }}>
+              <strong>{city}</strong><span>{type}</span>
+            </li>)}
+          </ul>
+        </div>
+      </figure>
+    </div>
+  </section>;
+}
+
+const homeMilestones = [
+  ['Before 2021', 'Phoenix International Cargo', 'The foundations in China–Australia cargo.'],
+  ['2021', 'Phoenix Global Logistics', 'Phoenix carried that experience into a new operation.'],
+  ['Today', 'Sydney and Melbourne', 'Two Australian bases, with freight connections nationwide.'],
+];
+
+function HomeStory({ base }) {
+  const video = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  function play() {
+    const player = video.current;
+    setPlaying(true);
+    player.play().catch(() => setPlaying(false));
+    player.focus({ preventScroll: true });
+  }
+  return <section id="our-story" className="pf-section pf-home-story" aria-labelledby="pf-story-title">
+    <div className="pf-wrap">
+      <div className="pf-split-heading" data-reveal-head>
+        <div><HomeLabel>Our story</HomeLabel><h2 id="pf-story-title" data-reveal="heading">Built by a family.</h2></div>
+        <p data-reveal="copy">How Phoenix grew from international cargo into an Australian logistics operation, and what it means to have one team across each handover.</p>
+      </div>
+      <figure className="pf-story-player" data-reveal data-playing={playing || undefined}>
+        <div className="pf-story-frame">
+          <video ref={video} playsInline preload="none" controls={playing} poster={designImage('team-warehouse')} onEnded={() => setPlaying(false)} aria-label="The Phoenix story">
+            <source media="(max-width: 767px) and (orientation: portrait)" src="/option2/media/cine-m.mp4" type="video/mp4" />
+            <source src="/option2/media/cine-540.mp4" type="video/mp4" />
+          </video>
+          {!playing && <button type="button" className="pf-story-play" onClick={play} aria-label="Play the Phoenix story video">
+            <span><Play size={26} weight="fill" aria-hidden="true" /></span>
+          </button>}
+        </div>
+        <figcaption>
+          <Quotes size={26} weight="fill" aria-hidden="true" />
+          <blockquote>Experience carried forward into a new chapter.</blockquote>
+          <span>Phoenix Global Logistics · Sydney and Melbourne</span>
+        </figcaption>
+      </figure>
+      <ol className="pf-home-milestones" data-reveal-cards>{homeMilestones.map(([date, title, description]) => <li key={date}><small>{date}</small><strong>{title}</strong><p>{description}</p></li>)}</ol>
+      <Action href={base + '/about'} tone="white">Read our story <ArrowRight size={16} aria-hidden="true" /></Action>
+    </div>
+  </section>;
+}
+
+const galleryPhotos = [
+  ['Wetherill Park depot', 'Sydney head depot', designImage('about-values')],
+  ['Warehouse floor', 'Freight receiving and storage', designImage('about-warehouse')],
+  ['Dispatch', 'Loading freight for its next leg', designImage('why-depot-in')],
+  ['On the ground', 'The team checking incoming freight', designImage('about-operations')],
+  ['Phoenix fleet', 'Metro and interstate transport', prototypeImage('service-banners/road-freight-and-transport.webp')],
+];
+function HomeGallery() {
+  return <section className="pf-section pf-home-gallery" aria-labelledby="pf-gallery-title">
+    <div className="pf-wrap">
+      <div className="pf-split-heading" data-reveal-head>
+        <div><HomeLabel>Inside Phoenix</HomeLabel><h2 id="pf-gallery-title" data-reveal="heading">The people behind your freight.</h2></div>
+        <p data-reveal="copy">A closer look at the depots, fleet and teams moving your freight.</p>
+      </div>
+      <div className="pf-home-gallery-grid" data-reveal-cards>{galleryPhotos.map(([title, description, src]) =>
+        <figure key={title}><Photo src={src} /><figcaption><strong>{title}</strong><p>{description}</p></figcaption></figure>
+      )}</div>
+    </div>
+  </section>;
+}
+
+function HomeFaq() {
+  return <section className="pf-section pf-home-faq" aria-labelledby="pf-faq-title">
+    <div className="pf-wrap pf-home-faq-grid">
+      <div data-reveal-head><HomeLabel>FAQ</HomeLabel><h2 id="pf-faq-title" data-reveal="heading">Questions, answered.</h2><p data-reveal="copy">A few things to know before you book or request a quote.</p></div>
+      <div className="pf-faq-list" data-reveal-cards>{[faqs[3], ...faqs.slice(0, 3)].map(({ question, answer }, index) =>
+        <details key={question} open={index === 0 || undefined}><summary>{question}<CaretDown size={17} aria-hidden="true" /></summary><p>{answer}</p></details>
+      )}</div>
+    </div>
+  </section>;
+}
+
+const quoteContacts = [
+  [EnvelopeSimple, 'Transport, warehousing & FBA', <a href={'mailto:' + transportEmail}>{transportEmail}</a>],
+  [EnvelopeSimple, 'International freight & customs', <a href={'mailto:' + importEmail}>{importEmail}</a>],
+  [Clock, 'Hours', <>Office {company.officeHours} · Warehouse {company.warehouseHours}</>],
+  [MapPin, 'Depots', <>Wetherill Park NSW · Truganina VIC</>],
+];
+function HomeQuote() {
+  return <section className="pf-section pf-home-quote" aria-labelledby="pf-quote-title">
+    <div className="pf-wrap pf-home-quote-grid">
+      <div className="pf-home-quote-aside">
+        <div data-reveal-head>
+          <HomeLabel>Get a quote</HomeLabel>
+          <h2 id="pf-quote-title" data-reveal="heading">Let’s move something.</h2>
+          <p data-reveal="copy">Tell us what you’re moving and where it needs to go. Our team will follow up with the next steps.</p>
+        </div>
+        <ul className="pf-quote-contacts" data-reveal-cards>
+          {quoteContacts.map(([Icon, label, value]) => <li key={label}><Icon size={20} aria-hidden="true" /><div><small>{label}</small>{value}</div></li>)}
+          <li className="pf-quote-wechat"><Photo src={qr} alt="Phoenix WeChat QR code" width="64" height="64" /><div><small>WeChat</small>Scan to connect</div></li>
+        </ul>
+      </div>
+      <div className="pf-home-quote-card" data-reveal><QuoteForm compact tabs /></div>
+    </div>
+  </section>;
+}
+
+function Home({ base }) {
+  return <>
+    <HomeHero base={base} />
+    <TrustBar />
+    <HomeBento base={base} />
+    <HomeServices base={base} />
+    <FbaBand base={base} />
+    <HomeNetwork />
+    <HomeStory base={base} />
+    <HomeGallery />
+    <Industries />
+    <HomeFaq />
+    <HomeQuote />
+  </>;
 }
 
 function industryPhoto(name, alt) {
@@ -367,16 +770,19 @@ const industries = [
 
 function Industries() {
   const [active, setActive] = useState(0);
-  return <section className="pf-section pf-wrap pf-industries">
-    <h2 data-home-reveal>The Logistics Behind<br className="pf-desktop-break" /> Australian Business.</h2>
-    <p>Operational experience across e-commerce, retail, FMCG, renewable energy and industrial freight.</p>
-    <div className="pf-industry-grid" data-home-reveal>
-      <div className="pf-industry-list" aria-label="Industries">
+  return <section className="pf-section pf-wrap pf-industries" aria-labelledby="pf-industries-title">
+    <div data-reveal-head>
+      <HomeLabel>Industries we serve</HomeLabel>
+      <h2 id="pf-industries-title" data-reveal="heading">The Logistics Behind<br className="pf-desktop-break" /> Australian Business.</h2>
+      <p data-reveal="copy">Operational experience across e-commerce, retail, FMCG, renewable energy and industrial freight.</p>
+    </div>
+    <div className="pf-industry-grid">
+      <div className="pf-industry-list" aria-label="Industries" data-reveal-cards>
         {industries.map(([title], index) => <button type="button" aria-pressed={active === index} key={title} onMouseEnter={() => setActive(index)} onFocus={() => setActive(index)} onClick={() => setActive(index)}>
           <ArrowRight aria-hidden="true" size={23} />{title}
         </button>)}
       </div>
-      <figure key={active} className="pf-industry-photo">
+      <figure key={active} className="pf-industry-photo" data-reveal>
         <Photo {...industries[active][2]} />
         <figcaption>{industries[active][1]}</figcaption>
       </figure>
@@ -395,250 +801,6 @@ function CompanyOverview({ base, photo = designImage('home-intro'), alignStats =
         <Statistics />
       </div>
     </section>;
-}
-
-function HomeLabel({ children }) {
-  return <span className="pf-home-label">{children}</span>;
-}
-
-const homeJourney = [
-  ['Arrive', 'Port Botany or Port of Melbourne'],
-  ['Depot', 'Received, checked and stored'],
-  ['Dispatch', 'Metro, interstate or linehaul'],
-  ['Delivered', 'Signed proof of delivery'],
-];
-
-function HomeAbout({ base }) {
-  return <section className="pf-section pf-wrap pf-home-draft-about">
-    <HomeLabel>About Phoenix</HomeLabel>
-    <div className="pf-split-heading">
-      <h2 data-home-reveal>From depot to door.</h2>
-      <p data-home-reveal>Australian family-owned logistics, linking international arrivals with warehousing, road freight and final delivery.</p>
-    </div>
-    <div className="pf-home-about-feature" data-home-reveal>
-      <div>
-        <h3>Australian-owned.<br />Connected globally.</h3>
-        <p>Our Sydney and Melbourne depots connect international freight with Australian warehousing and road transport.</p>
-        <Action href={base + '/about'} tone="white">About us <ArrowRight size={16} aria-hidden="true" /></Action>
-      </div>
-      <Photo src={prototypeImage('service-banners/road-freight-and-transport.webp')} alt="Phoenix truck at the dispatch door" />
-    </div>
-    <div className="pf-home-proof" data-home-reveal>
-      <Statistics showCharts />
-      <Carrier />
-    </div>
-    <ol className="pf-home-journey" data-home-reveal>
-      {homeJourney.map(([title, detail], index) => <li key={title}><span aria-hidden="true">0{index + 1}</span><div><strong>{title}</strong><p>{detail}</p></div></li>)}
-    </ol>
-  </section>;
-}
-
-const networkSteps = [
-  ['Pickup in China', 'Origin', 'Partners collect and consolidate at the factory or warehouse.'],
-  ['Sea or air', 'In transit', 'FCL, LCL or air freight into Australia.'],
-  ['Customs clearance', 'On arrival', 'We coordinate entries, duties and paperwork with clearance partners.'],
-  ['Phoenix depot', 'Sydney · Melbourne', 'Freight is unpacked, checked and stored or cross-docked.'],
-  ['Delivered', 'Your door or Amazon FC', 'Freight moves to your destination, with signed proof of delivery.'],
-];
-
-const networkLanes = [
-  ['sea', 'Sea freight', 'FCL & LCL', 'Container freight from China to Australia'],
-  ['air', 'Air freight', 'Priority cargo', 'For time-critical shipments'],
-];
-
-const networkCities = [
-  ['Shanghai', 'Origin port', 188.8, 42.1, 205, 55],
-  ['Ningbo', 'Origin port', 189.8, 61.7, 72, 67],
-  ['Shenzhen', 'Origin port', 97.1, 163.2, 112, 150],
-  ['Darwin', 'Delivery network', 304.7, 606.4, 320, 592],
-  ['Brisbane', 'Delivery network', 579.2, 805.3, 432, 758],
-  ['Perth', 'Delivery network', 119.4, 869.4, 134, 850],
-  ['Adelaide', 'Delivery network', 400.7, 913.7, 270, 901],
-  ['Sydney', 'Phoenix depot', 556.7, 897.8, 398, 824],
-  ['Melbourne', 'Phoenix depot', 479.4, 958.1, 262, 977],
-];
-
-function HomeNetwork() {
-  const [route, setRoute] = useState(null);
-  const [paused, setPaused] = useState(false);
-  const map = useRef(null);
-
-  useEffect(() => {
-    const figure = map.current;
-    if (!('IntersectionObserver' in window)) {
-      figure.dataset.inView = true;
-      return;
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-      figure.dataset.inView = entry.isIntersecting;
-    });
-    observer.observe(figure);
-    return () => observer.disconnect();
-  }, []);
-
-  return <section className="pf-section pf-home-network" aria-labelledby="home-network-title">
-    <div className="pf-wrap pf-home-network-grid">
-      <div className="pf-home-network-copy">
-        <HomeLabel>Network</HomeLabel>
-        <h2 id="home-network-title" data-home-reveal>China to your door.</h2>
-        <p data-home-reveal>Our partners in China handle pickup and consolidation. From customs coordination to final delivery, our team keeps your freight moving through our Australian network.</p>
-        <div className="pf-home-network-options" data-home-reveal>
-          {networkLanes.map(([id, label, title, description]) => <button type="button" className="pf-home-network-card" key={id} aria-label={label} aria-pressed={route === id} aria-controls="home-network-routes" onClick={() => setRoute(current => current === id ? null : id)}>
-            <span className="pf-home-network-key" data-kind={id}>{label}</span>
-            <strong>{title}</strong>
-            <span>{description}</span>
-          </button>)}
-          <div className="pf-home-network-card">
-            <span className="pf-home-network-key" data-kind="depot">Customs clearance</span>
-            <strong>Coordinated</strong>
-            <span>Entries, duties and paperwork</span>
-          </div>
-          <div className="pf-home-network-card">
-            <span className="pf-home-network-key" data-kind="city">Delivery network</span>
-            <strong>6 regions</strong>
-            <span>NSW, VIC, QLD, SA, WA and NT</span>
-          </div>
-        </div>
-        <ol className="pf-home-network-steps" data-home-reveal>
-          {networkSteps.map(([title, stage, description]) => <li key={title}>
-            <strong>{title}</strong> <span>{stage}</span><p>{description}</p>
-          </li>)}
-        </ol>
-        <p className="pf-home-network-note">Transit times vary by route and service. Your quote confirms timing.</p>
-      </div>
-      <figure className="pf-home-map" ref={map} data-in-view="false" data-paused={paused} data-home-reveal>
-        <figcaption>
-          <ul aria-label="Map legend">
-            {[['sea', 'Sea freight'], ['air', 'Air freight'], ['depot', 'Phoenix depots'], ['city', 'Ports and cities']].map(([id, label]) =>
-              <li className="pf-home-network-key" data-kind={id} key={id}>{label}</li>)}
-          </ul>
-          <button className="pf-home-map-play" type="button" onClick={() => setPaused(value => !value)} aria-label={paused ? 'Play route animation' : 'Pause route animation'}>
-            {paused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
-          </button>
-        </figcaption>
-        <div className="pf-home-map-art" id="home-network-routes">
-          <Photo src={prototypeImage('figma-sync/home-network.svg')} width="690" height="1040" />
-          <svg viewBox="0 0 690 1040" aria-hidden="true">
-            <g className="pf-home-map-road" data-muted={route !== null}>
-              {networkRoutes.road.map(path => <path d={path} key={path} />)}
-            </g>
-            {networkLanes.map(([id]) => <g key={id} className={'pf-home-map-' + id} data-muted={route !== null && route !== id}>
-              {networkRoutes[id].map(path => <path d={path} key={path} />)}
-              {id === 'sea' && networkRoutes.sea.map((path, index) => <path className="pf-home-map-current" d={path} pathLength="100" key={'flow-' + index} />)}
-            </g>)}
-            {networkCities.map(([city, type, x, y]) => {
-              const depot = type === 'Phoenix depot';
-              return <g key={city} className={depot ? 'pf-home-map-depot' : 'pf-home-map-pin'}>
-                {depot && <circle cx={x} cy={y} r="13" />}
-                <circle cx={x} cy={y} r={depot ? 7 : 4.2} />
-              </g>;
-            })}
-          </svg>
-          <ul className="pf-home-map-labels" aria-label="Ports, depots and delivery cities">
-            {networkCities.map(([city, type, , , left, top]) => <li key={city} data-depot={type === 'Phoenix depot'} style={{ left: left / 6.9 + '%', top: top / 10.4 + '%' }}>
-              <strong>{city}</strong><span>{type}</span>
-            </li>)}
-          </ul>
-        </div>
-      </figure>
-    </div>
-  </section>;
-}
-
-const homeMilestones = [
-  ['Before 2021', 'Phoenix International Cargo', 'The foundations in China–Australia cargo.'],
-  ['2021', 'Phoenix Global Logistics', 'Phoenix carried that experience into a new operation.'],
-  ['Today', 'Sydney and Melbourne', 'Two Australian bases, with freight connections nationwide.'],
-];
-
-function HomeStory({ base }) {
-  return <section className="pf-section pf-home-story">
-    <div className="pf-wrap">
-      <HomeLabel>Our story</HomeLabel>
-      <div className="pf-split-heading">
-        <h2 data-home-reveal>Built by a family.</h2>
-        <p data-home-reveal>How Phoenix grew from international cargo into an Australian logistics operation, and what it means to have one team across each handover.</p>
-      </div>
-      <div className="pf-home-story-grid">
-        <div className="pf-home-story-photo" data-home-reveal>
-          <Photo src={designImage('team-warehouse')} alt="Phoenix warehouse with pallets ready for dispatch" />
-          <Action href={base + '/about'} tone="white">Read our story <ArrowRight size={16} aria-hidden="true" /></Action>
-        </div>
-        <div data-home-reveal><h3>How Phoenix grew</h3>
-          <ol className="pf-home-milestones">{homeMilestones.map(([date, title, description]) => <li key={date}><small>{date}</small><strong>{title}</strong><p>{description}</p></li>)}</ol>
-        </div>
-      </div>
-    </div>
-  </section>;
-}
-
-const galleryPhotos = [
-  ['Wetherill Park depot', 'Sydney head depot', designImage('about-values')],
-  ['Warehouse floor', 'Freight receiving and storage', designImage('about-warehouse')],
-  ['Dispatch', 'Loading freight for its next leg', designImage('why-depot-in')],
-  ['On the ground', 'The team checking incoming freight', designImage('about-operations')],
-  ['Phoenix fleet', 'Metro and interstate transport', prototypeImage('service-banners/road-freight-and-transport.webp')],
-];
-function HomeGallery() {
-  return <section className="pf-section pf-home-story pf-home-gallery">
-    <div className="pf-wrap">
-      <HomeLabel>Inside Phoenix</HomeLabel>
-      <div className="pf-split-heading">
-        <h2 data-home-reveal>The people behind your freight.</h2>
-        <p data-home-reveal>A closer look at the depots, fleet and teams moving your freight.</p>
-      </div>
-      <div className="pf-home-gallery-grid">{galleryPhotos.map(([title, description, src]) =>
-        <figure key={title} data-home-reveal><Photo src={src} /><figcaption><strong>{title}</strong><p>{description}</p></figcaption></figure>
-      )}</div>
-    </div>
-  </section>;
-}
-
-function HomeFaq() {
-  return <section className="pf-section pf-home-faq">
-    <div className="pf-wrap pf-home-faq-grid">
-      <div data-home-reveal><HomeLabel>Freight enquiries</HomeLabel><h2>Frequently asked questions.</h2><p>A few things to know before you book or request a quote.</p></div>
-      <div data-home-reveal>{[faqs[3], ...faqs.slice(0, 3)].map(({ question, answer }, index) =>
-        <details key={question} open={index === 0 || undefined}><summary>{question}<CaretDown size={17} aria-hidden="true" /></summary><p>{answer}</p></details>
-      )}</div>
-    </div>
-  </section>;
-}
-
-function HomeQuote() {
-  return <section className="pf-section pf-wrap pf-home-quote">
-    <div className="pf-home-quote-grid">
-      <div className="pf-home-quote-aside" data-home-reveal>
-        <Photo src={designImage('why-hero')} />
-        <div className="pf-home-quote-intro">
-          <HomeLabel>Get a quote</HomeLabel>
-          <h2>Let’s plan your next shipment.</h2>
-          <p>Tell us what you’re moving and where it needs to go. Our team will follow up with the next steps.</p>
-        </div>
-        <div className="pf-home-quote-contact">
-          <div><strong>Email operations</strong><a href="mailto:transport@phoenixgloballogistics.com.au">transport@phoenixgloballogistics.com.au</a><p>Office hours {company.officeHours}</p></div>
-          <Photo src={qr} alt="WeChat QR code" width="70" height="70" />
-        </div>
-      </div>
-      <div data-home-reveal><QuoteForm compact /></div>
-    </div>
-  </section>;
-}
-
-function Home({ base }) {
-  return <>
-    <Hero kind="pf-home-hero" title="Your Freight. Our Focus" text="Australian family-owned logistics, connecting warehousing, road freight and approved Amazon FBA deliveries." video>
-      <div className="pf-actions"><Action href="#quote" tone="dark">Let’s get started</Action><Action href="#services" tone="white">Explore our services</Action></div>
-    </Hero>
-    <HomeAbout base={base} />
-    <ServiceRail base={base} />
-    <HomeNetwork />
-    <HomeStory base={base} />
-    <HomeGallery />
-    <Industries />
-    <HomeFaq />
-    <HomeQuote />
-  </>;
 }
 
 function RelatedServices({ base, service }) {
@@ -806,7 +968,19 @@ const compactQuoteFields = [
   quoteFields[0], quoteFields[4],
 ];
 
-function QuoteForm({ compact = false }) {
+// Origin and destination go into their own fields when the form has them, otherwise into the details.
+function fillRoute(fields, { origin, destination }) {
+  const route = [['origin', 'Origin', origin], ['destination', 'Destination', destination]].filter(([, , value]) => value);
+  const notes = [];
+  for (const [key, label, value] of route) {
+    const field = fields.namedItem(key);
+    if (field) field.value = value;
+    else notes.push(label + ': ' + value);
+  }
+  if (notes.length) fields.namedItem('details').value = notes.join('\n');
+}
+
+function QuoteForm({ compact = false, tabs = false }) {
   const fieldsToShow = compact ? compactQuoteFields : quoteFields;
   const formRef = useRef(null);
   const [sent, setSent] = useState(false);
@@ -816,8 +990,19 @@ function QuoteForm({ compact = false }) {
     const query = new URLSearchParams(location.search);
     const slug = query.get('service');
     if (services.some(service => service.slug === slug)) setServiceSlug(slug);
-    const route = [['Origin', query.get('origin')], ['Destination', query.get('destination')]].filter(([, value]) => value);
-    if (route.length) fields.namedItem('details').value = route.map(([label, value]) => label + ': ' + value).join('\n');
+    fillRoute(fields, { origin: query.get('origin'), destination: query.get('destination') });
+  }, []);
+  useEffect(() => {
+    // The hero's quick-quote bar hands its fields over to this form.
+    const form = formRef.current;
+    function prefill({ detail }) {
+      if (services.some(service => service.slug === detail.service)) setServiceSlug(detail.service);
+      fillRoute(form.elements, detail);
+      const next = Array.from(form.querySelectorAll('input[required]')).find(field => !field.value);
+      requestAnimationFrame(() => next?.focus({ preventScroll: true }));
+    }
+    form.addEventListener('phoenix:prefill', prefill);
+    return () => form.removeEventListener('phoenix:prefill', prefill);
   }, []);
   function prepare(event) {
     event.preventDefault();
@@ -836,6 +1021,9 @@ function QuoteForm({ compact = false }) {
   </div>;
   return <form className="pf-quote-form" id="quote" onSubmit={prepare} ref={formRef}>
     <h2>Request a quote</h2><p>Share the details below, then send your request using your email app.</p>
+    {tabs && <div className="pf-quote-tabs" role="group" aria-label="Service">
+      {services.map(service => <button type="button" key={service.slug} aria-pressed={serviceSlug === service.slug} onClick={() => setServiceSlug(service.slug)}>{service.shortTitle}</button>)}
+    </div>}
     <div className="pf-fields">
       {compact && serviceField}
       {fieldsToShow.map(([key, label, placeholder, type, autoComplete]) => <div className="pf-field" key={key}>
@@ -1071,6 +1259,6 @@ export function FigmaPages({ route, base = '' }) {
     <a className="pf-skip" href="#pf-content">Skip to content</a>
     <Header base={base} route={route} />
     <main id="pf-content"><Page base={base} service={route.service} /></main>
-    <Footer base={base} />
+    <Footer base={base} wordmark={route.page === 'home'} />
   </div>;
 }

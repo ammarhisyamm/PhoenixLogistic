@@ -28,7 +28,9 @@ try {
     } else {
       html = html.replace('<div id="root"></div>', `<div id="root" data-prerender-path="${route}">${render(route)}</div>`);
     }
-    const extraHead = route === '/404' ? '<meta name="robots" content="noindex" />' : `<link rel="canonical" href="${siteOrigin}${route === '/' ? '/' : route}" /><meta property="og:url" content="${siteOrigin}${route}" />`;
+    // Home: the hero poster is the LCP image, so the browser fetches it before the stylesheets resolve.
+    const homeHead = route === '/' ? '<link rel="preload" as="image" href="/option2/media/cine-poster.webp" fetchpriority="high" media="not all and (max-width: 767px) and (orientation: portrait)" /><link rel="preload" as="image" href="/option2/media/cine-poster-m.webp" fetchpriority="high" media="(max-width: 767px) and (orientation: portrait)" />' : '';
+    const extraHead = homeHead + (route === '/404' ? '<meta name="robots" content="noindex" />' : `<link rel="canonical" href="${siteOrigin}${route === '/' ? '/' : route}" /><meta property="og:url" content="${siteOrigin}${route}" />`);
     html = html.replace('</head>', `${extraHead}</head>`);
     const filename = route === '/404' ? 'dist/404.html' : route === '/' ? 'dist/index.html' : path.join('dist', route.slice(1), 'index.html');
     await mkdir(path.dirname(filename), { recursive: true });
