@@ -152,19 +152,26 @@ function revealOnScroll(site, ease, counts) {
       if (bounds.top < line) show(unit, bounds.bottom > 0);
     }
   }
-  const schedule = () => { frame ||= requestAnimationFrame(check); };
+  let idle = 0;
+  function settle() {
+    for (const unit of pending) {
+      const bounds = unit.trigger.getBoundingClientRect();
+      if (bounds.top < innerHeight) show(unit, bounds.bottom > 0);
+    }
+  }
+  const schedule = () => {
+    frame ||= requestAnimationFrame(check);
+    // Scrolling stopped: also show blocks resting on the bottom edge, so no blank strip is left.
+    clearTimeout(idle);
+    idle = setTimeout(settle, 180);
+  };
   function showFocused({ target }) {
     for (const unit of pending) if (unit.trigger.contains(target)) show(unit, false);
   }
   const showJumpTarget = ({ detail }) => showFocused({ target: detail });
   document.addEventListener('phoenix:before-jump', showJumpTarget);
   // Safety net: anything still waiting above the fold after load is shown.
-  const safety = setTimeout(() => {
-    for (const unit of pending) {
-      const bounds = unit.trigger.getBoundingClientRect();
-      if (bounds.top < innerHeight) show(unit, bounds.bottom > 0);
-    }
-  }, 2500);
+  const safety = setTimeout(settle, 2500);
   const events = ['scroll', 'resize', 'hashchange', 'pageshow', 'load'];
   events.forEach(type => addEventListener(type, schedule, { passive: true }));
   site.addEventListener('focusin', showFocused);
@@ -173,6 +180,7 @@ function revealOnScroll(site, ease, counts) {
 
   return () => {
     clearTimeout(safety);
+    clearTimeout(idle);
     cancelAnimationFrame(frame);
     events.forEach(type => removeEventListener(type, schedule));
     site.removeEventListener('focusin', showFocused);
@@ -184,6 +192,81 @@ function revealOnScroll(site, ease, counts) {
       if (unit.photos) clear(unit);
     }
   };
+}
+
+// Scroll scenes for the About page and the home About section. They are scrubbed: every state is a
+// function of the scroll position, so cards animate on each pass and a jump, anchor or reload always
+// lands on the right frame. Blocks that sit on the first screen at scroll 0 stay static.
+function scene(trigger, build, { start = 'top 96%', end = 'top 60%' } = {}) {
+  if (!trigger || trigger.getBoundingClientRect().top + scrollY < innerHeight * .85) return;
+  // clamp(): near the page end the scene still completes.
+  build(gsap.timeline({ defaults: { ease: 'power2.out', duration: 1 }, scrollTrigger: { trigger, start, end: `clamp(${end})`, scrub: .5 } }));
+}
+function headline(heading) {
+  if (!heading) return;
+  scene(heading, tl => tl.fromTo(heading.querySelectorAll('.pf-word > span'), { yPercent: 115 }, { yPercent: 0, stagger: .12 }), { end: 'top 70%' });
+}
+const rise = element => scene(element, tl => tl.fromTo(element, { opacity: 0, y: 36 }, { opacity: 1, y: 0 }), { end: 'top 74%' });
+// A row of cards tips up one after another; stacked on phones, each card gets its own scene.
+function cards(list, mobile, inside) {
+  const items = Array.from(list?.children || []);
+  const enter = (tl, card, at) => {
+    tl.fromTo(card, mobile ? { opacity: 0, y: 44 } : { opacity: 0, y: 90, scale: .94, rotateX: -14, transformPerspective: 1000 }, mobile ? { opacity: 1, y: 0 } : { opacity: 1, y: 0, scale: 1, rotateX: 0 }, at);
+    inside?.(tl, card, at + .35);
+  };
+  if (mobile) items.forEach(card => scene(card, tl => enter(tl, card, 0), { end: 'top 70%' }));
+  else scene(list, tl => items.forEach((card, index) => enter(tl, card, index * .3)), { end: 'top 48%' });
+}
+
+function aboutScenes(site, mobile) {
+  // Home: "From depot to door."
+  const home = site.querySelector('.pf-about2');
+  if (home) {
+    headline(home.querySelector('h2'));
+    rise(home.querySelector('.pf-split-heading > p'));
+    const feature = home.querySelector('.pf-about2-feature');
+    scene(feature, tl => tl.fromTo(feature, { scale: .94, clipPath: 'inset(16% 8% 16% 8% round 36px)' }, { scale: 1, clipPath: 'inset(0% 0% 0% 0% round 16px)' }), { end: 'top 46%' });
+    const photo = feature.querySelector('img');
+    gsap.fromTo(photo, { scale: 1.14, yPercent: -5 }, { yPercent: 5, ease: 'none', scrollTrigger: { trigger: feature, start: 'top bottom', end: 'bottom top', scrub: true } });
+    cards(home.querySelector('.pf-about2-stats'), mobile, (tl, card, at) => {
+      const part = selector => card.querySelectorAll(selector);
+      if (part('[data-grow="bar"]').length) tl.fromTo(part('[data-grow="bar"]'), { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, duration: .6, stagger: .05 }, at);
+      if (part('[data-grow="ring"]').length) tl.fromTo(part('[data-grow="ring"]'), { strokeDashoffset: 100 }, { strokeDashoffset: (i, ring) => Number(ring.dataset.final) }, at);
+      if (part('[data-grow="segment"]').length) tl.fromTo(part('[data-grow="segment"]'), { opacity: 0 }, { opacity: 1, duration: .2, stagger: .04 }, at);
+      if (part('.pf-about2-chips > span').length) tl.fromTo(part('.pf-about2-chips > span'), { opacity: 0, scale: .5 }, { opacity: 1, scale: 1, duration: .4, stagger: .2, ease: 'back.out(2)' }, at);
+    });
+    const journey = home.querySelector('.pf-about2-journey');
+    if (mobile) cards(journey, true);
+    else scene(journey, tl => Array.from(journey.children).forEach((step, index, all) => {
+      const light = step.querySelector('.pf-about2-step i');
+      const arrow = step.querySelector('.pf-about2-arrow');
+      tl.fromTo(step.querySelector('div'), { opacity: .3 }, { opacity: 1, duration: .4 }, index)
+        .fromTo(light, { opacity: 0, scale: .4 }, { opacity: 1, scale: 1, duration: .4 }, index);
+      if (arrow) tl.fromTo(arrow, { scaleX: 0, transformOrigin: '0 50%' }, { scaleX: 1, duration: .6 }, index + .4);
+      if (index < all.length - 1) tl.to(light, { opacity: 0, duration: .3 }, index + 1.1);
+    }), { start: 'top 92%', end: 'top 45%' });
+  }
+
+  // About page
+  const teams = site.querySelector('.pf-teams');
+  if (!teams) return;
+  const history = site.querySelector('.pf-history');
+  headline(history.querySelector('h2'));
+  history.querySelectorAll('p').forEach(rise);
+  headline(teams.querySelector('h2'));
+  rise(teams.querySelector('.pf-split-heading > p'));
+  cards(teams.querySelector('.pf-team-grid'), mobile, (tl, card, at) => {
+    tl.fromTo(card.querySelector('.pf-team-photo'), { clipPath: 'inset(100% 0% 0% 0% round 8px)' }, { clipPath: 'inset(0% 0% 0% 0% round 8px)' }, at - .2);
+  });
+  const values = site.querySelector('.pf-values');
+  headline(values.querySelector('h2'));
+  rise(values.querySelector('.pf-values-heading > p'));
+  const frame = values.querySelector('.pf-values-photo');
+  scene(frame, tl => tl.fromTo(frame, { clipPath: 'inset(14% 16% 14% 16% round 32px)' }, { clipPath: 'inset(0% 0% 0% 0% round 12px)' }), { end: 'top 30%' });
+  rise(values.querySelector('.pf-values-depot'));
+  cards(values.querySelector('.pf-value-grid'), mobile);
+  const cta = site.querySelector('.pf-cta .pf-wrap');
+  if (cta) scene(cta, tl => tl.fromTo(cta.children, { opacity: 0, y: 34 }, { opacity: 1, y: 0, stagger: .2 }), { end: 'top 70%' });
 }
 
 function homeParallax(site, mobile) {
@@ -212,6 +295,7 @@ export function setupFigmaMotion(site, page) {
     const counts = new Map();
     const disposeReveal = revealOnScroll(site, sharedEase(), counts);
     if (page === 'home') homeParallax(site, mobile);
+    if (page === 'home' || page === 'about') aboutScenes(site, mobile);
     // Figures outside a reveal group (service and about pages) count when they come into view.
     const observeCount = new IntersectionObserver(entries => {
       for (const { target, isIntersecting } of entries) {

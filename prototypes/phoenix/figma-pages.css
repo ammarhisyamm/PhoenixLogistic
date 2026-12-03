@@ -708,3 +708,13 @@
 }
 @keyframes pf-curtain-rise { from { opacity: 0; transform: translateY(24px); } }
 /* The mark sits on the red layer, so it uses the white knockout logo (assets/phoenix-logo-white.png). */
+
+/* Headline word masks, and the card hover lift on the About sections. GSAP owns the inline transform
+   there, so the lift uses the separate translate property. */
+.pf-word { display: inline-block; overflow: clip; padding-block: .06em .16em; margin-block: -.06em -.16em; vertical-align: top; }
+.pf-word > span { display: inline-block; }
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .pf-about2-stats > li, .pf-team-grid article, .pf-value-grid article { transition: translate .35s var(--pf-ease), box-shadow .35s var(--pf-ease); }
+  .pf-about2-stats > li:hover, .pf-team-grid article:hover, .pf-value-grid article:hover { translate: 0 -5px !important; }
+  .pf-about2-stats > li:hover { box-shadow: 0 20px 36px -24px #23202259; }
+}

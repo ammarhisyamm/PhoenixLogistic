@@ -441,6 +441,14 @@ function Count({ value, suffix }) {
   return <span className="pf-count"><span className="pf-visually-hidden">{text}</span><span data-count={value} data-suffix={suffix} aria-hidden="true">{text}</span></span>;
 }
 
+// Headline words sit in their own masks so they can slide up with the scroll. "\n" is a desktop-only break.
+function Words({ text }) {
+  return text.split('\n').map((line, index) => <Fragment key={line}>
+    {index > 0 && <> <br className="pf-desktop-break" /></>}
+    {line.split(' ').map((word, i) => <Fragment key={i}>{i > 0 && ' '}<span className="pf-word"><span>{word}</span></span></Fragment>)}
+  </Fragment>);
+}
+
 function HomeLabel({ children }) {
   return <span className="pf-home-label">{children}</span>;
 }
@@ -460,19 +468,19 @@ const experienceYears = Array.from({ length: 21 }, (_, i) => i >= 16);
 function HomeAbout({ base }) {
   return <section className="pf-section pf-about2" aria-labelledby="pf-about-title">
     <div className="pf-wrap">
-      <div className="pf-split-heading" data-reveal-head>
-        <div><HomeLabel>About Phoenix</HomeLabel><h2 id="pf-about-title" data-reveal="heading">From depot to door.</h2></div>
-        <p data-reveal="copy">Australian family-owned logistics, linking international arrivals with warehousing, road freight and final delivery.</p>
+      <div className="pf-split-heading">
+        <div><HomeLabel>About Phoenix</HomeLabel><h2 id="pf-about-title"><Words text="From depot to door." /></h2></div>
+        <p>Australian family-owned logistics, linking international arrivals with warehousing, road freight and final delivery.</p>
       </div>
-      <div className="pf-about2-feature" data-reveal>
-        <div>
+      <div className="pf-about2-feature">
+        <div className="pf-about2-copy">
           <h3>Australian-owned.<br />Connected globally.</h3>
           <p>Our Sydney and Melbourne depots connect international freight with Australian warehousing and road transport.</p>
           <Action href={base + '/about'} tone="white">About us <ArrowRight size={16} aria-hidden="true" /></Action>
         </div>
-        <Photo src={prototypeImage('service-banners/road-freight-and-transport.webp')} alt="Phoenix truck at the Wetherill Park depot" />
+        <div className="pf-about2-photo"><Photo src={prototypeImage('service-banners/road-freight-and-transport.webp')} alt="Phoenix truck at the Wetherill Park depot" /></div>
       </div>
-      <ul className="pf-about2-stats" data-reveal-cards>
+      <ul className="pf-about2-stats">
         <li>
           <span className="pf-about2-label">Containers per year</span>
           <Count value={1200} suffix="+" />
@@ -501,9 +509,9 @@ function HomeAbout({ base }) {
           <span className="pf-about2-chips"><span>NSW</span><span>QLD</span><span>VIC</span></span>
         </li>
       </ul>
-      <ol className="pf-about2-journey" data-reveal-cards>
+      <ol className="pf-about2-journey">
         {homeJourney.map(([title, detail], index) => <li key={title}>
-          <span className="pf-about2-step" aria-hidden="true">0{index + 1}</span>
+          <span className="pf-about2-step" aria-hidden="true">0{index + 1}<i>0{index + 1}</i></span>
           <div><strong>{title}</strong><p>{detail}</p></div>
           {index < homeJourney.length - 1 && <span className="pf-about2-arrow" data-grow="arrow" aria-hidden="true" />}
         </li>)}
@@ -1148,7 +1156,7 @@ function About({ base }) {
     <section className="pf-section pf-history">
       <div className="pf-about-road" aria-hidden="true" />
       <div className="pf-wrap">
-      <h2>Experience carried forward<br className="pf-desktop-break" /> into a new chapter.</h2>
+      <h2><Words text={"Experience carried forward\ninto a new chapter."} /></h2>
       {history.map(line => <p key={line}>{line}</p>)}
       <figure className="pf-about-truck">
         <div className="pf-about-vehicle">
@@ -1159,7 +1167,7 @@ function About({ base }) {
       </figure>
     </div></section>
     <section className="pf-section pf-wrap pf-teams">
-      <div className="pf-split-heading"><h2>Family-owned. Supported by hands-on teams.</h2><p>{history[0]}</p></div>
+      <div className="pf-split-heading"><h2><Words text="Family-owned. Supported by hands-on teams." /></h2><p>{history[0]}</p></div>
       <div className="pf-team-grid">{teams.map(([title, text, photo, Icon]) => <article key={title}>
         <Icon size={28} aria-hidden="true" /><h3>{title}</h3><p>{text}</p><div className="pf-team-photo"><Photo src={designImage(photo)} /></div>
       </article>)}</div>
@@ -1167,7 +1175,7 @@ function About({ base }) {
     <section className="pf-section pf-values"><div className="pf-wrap">
       <p className="pf-eyebrow">Our Values</p>
       <div className="pf-values-heading">
-        <h2>Carrier capability with the care of a family business.</h2>
+        <h2><Words text="Carrier capability with the care of a family business." /></h2>
         <p>Experience carried forward into a new chapter. {history.join(' ')}</p>
       </div>
       <div className="pf-values-stage">
